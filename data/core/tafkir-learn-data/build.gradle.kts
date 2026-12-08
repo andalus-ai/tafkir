@@ -18,7 +18,9 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":ml:tafkir-ml-autograd"))
+    // GradTensor is currently exposed by public Dataset.Sample and DataLoader tensor APIs.
+    // Keep this as api until those tensor contracts move to a dedicated integration artifact.
+    api(project(":ml:tafkir-ml-autograd"))
     implementation("tech.kayys.aljabr:aljabr-spi-model:0.1.0-SNAPSHOT")
     //implementation(project(":spi:aljabr-spi-multimodal"))
     implementation("tech.kayys.aljabr:aljabr-spi-tokenizer:0.1.0-SNAPSHOT")
