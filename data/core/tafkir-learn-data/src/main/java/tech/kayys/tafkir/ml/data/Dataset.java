@@ -107,26 +107,21 @@ public interface Dataset<T> {
     }
 
     default Split<T> split(double trainFraction, long seed) {
-        requireTrainFraction(trainFraction);
-        if (size() < 2) {
-            throw new IllegalArgumentException("dataset must contain at least two samples for train/validation split");
-        }
-        List<Integer> indices = shuffledIndices(size(), seed);
-        int trainSize = (int) Math.round(size() * trainFraction);
-        trainSize = Math.max(1, Math.min(size() - 1, trainSize));
+        tech.kayys.tafkir.train.data.Dataset.Split<T> canonical =
+                tech.kayys.tafkir.train.data.DatasetAdapters.fromLegacy(this).split(trainFraction, seed);
         return new Split<>(
-                new IndexedDataset<>(this, indices.subList(0, trainSize)),
-                new IndexedDataset<>(this, indices.subList(trainSize, indices.size())));
+                tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(canonical.train()),
+                tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(canonical.validation()));
     }
 
     default ThreeWaySplit<T> split(double trainFraction, double validationFraction, long seed) {
-        int[] counts = threeWayCounts(size(), trainFraction, validationFraction);
-        List<Integer> indices = shuffledIndices(size(), seed);
-        int validationEnd = counts[0] + counts[1];
+        tech.kayys.tafkir.train.data.Dataset.ThreeWaySplit<T> canonical =
+                tech.kayys.tafkir.train.data.DatasetAdapters.fromLegacy(this)
+                        .split(trainFraction, validationFraction, seed);
         return new ThreeWaySplit<>(
-                new IndexedDataset<>(this, indices.subList(0, counts[0])),
-                new IndexedDataset<>(this, indices.subList(counts[0], validationEnd)),
-                new IndexedDataset<>(this, indices.subList(validationEnd, indices.size())));
+                tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(canonical.train()),
+                tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(canonical.validation()),
+                tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(canonical.test()));
     }
 
     default List<Fold<T>> kFold(int folds, long seed) {
