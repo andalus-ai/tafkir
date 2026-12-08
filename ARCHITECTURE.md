@@ -193,3 +193,8 @@ The training data API has two historical namespaces in the same artifact. They a
 - The adapters are lazy views: they do not eagerly materialize or copy sample data. The caller remains responsible for the source dataset's lifetime and thread-safety.
 - Consolidate duplicate implementations incrementally after checking in-repository consumers, public API compatibility, tests, and downstream modules. Compatibility code should delegate to canonical behavior; do not remove a legacy type until its usage and migration path are covered.
 - The current data artifact still contains tensor-specialized APIs that reference Aljabr-backed tensor/autograd types. Do not remove the corresponding dependency until those specialized APIs have been separated from generic dataset contracts.
+
+
+## Data API extraction audit (2026-12-09)
+
+The detailed source inventory, compatibility constraint, and staged extraction sequence are maintained in [docs/architecture/TAFKIR_DATA_API_EXTRACTION_AUDIT.md](docs/architecture/TAFKIR_DATA_API_EXTRACTION_AUDIT.md). The immediate implementation gate is to separate generic batching/sampler mechanics from tensor materialization in the existing `:data:core:tafkir-learn-data` module before creating a generic-only artifact. The current public `Dataset` and `DataLoader` classes expose tensor/autograd types, so a simple Gradle dependency edit or source-file move would be incorrect. The audit also records that the conditional `:data:core:tafkir-train-data` alias does not currently point to an existing directory.
