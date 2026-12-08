@@ -123,6 +123,37 @@ The generic `DataLoader<T>` currently shares one public class with tensor-specif
 * `models/nn-multimodal/tafkir-nn-multimodal`: Multi-modal projection and cross-attention blocks.
 * `ml/core/tafkir-ml-core`: Scikit-learn style estimators, metrics, and cross-validation utilities.
 
+### Knowledge distillation
+
+Knowledge distillation is a first-class Tafkir training capability, not an Aljabr tensor feature or an AQLI serving feature.
+
+Ownership:
+- **Aljabr** supplies tensor/autograd operations, model forward primitives, loss-compatible tensor operations, and optimizers. Tafkir must not reimplement tensor math or gradient execution.
+- **Tafkir** owns teacher/student orchestration, distillation objectives and weighting, data flow, training lifecycle, teacher-output caching, evaluation, provenance, and checkpoint metadata.
+- **AQLI** may serve a teacher for remote inference when explicitly integrated, but serving transport and production inference policy remain outside the core distillation module.
+
+Module direction:
+- Add a focused `training/loop/tafkir-train-distillation` module after validating the existing model, loss, and trainer extension points. It should depend on Tafkir training contracts and Aljabr public APIs, not AQLI internals.
+- Keep the first implementation logits-based. Do not create empty feature/attention/multimodal modules before their output contracts and gradient semantics are established.
+- Keep feature, attention, embedding/relational, sequence-level, and multimodal objectives as composable future objective families. Use adapters/projections when teacher and student representations differ; do not assume equal architectures or hidden dimensions.
+- Support teacher execution modes as explicit strategies: frozen in-process model, externally supplied teacher executor, and precomputed teacher outputs. Offline caching must include teacher identity/version, tokenizer or preprocessing identity, dataset provenance, output schema, and cache format version.
+- A teacher is evaluation-only and must not accumulate gradients or receive optimizer updates. The student remains the only optimized model by default. Multi-teacher and self-distillation are later capabilities, not implicit behavior.
+
+Initial logits objective contract:
+- Accept teacher logits and student logits with validated compatible batch/class dimensions and an explicit reduction policy.
+- Apply temperature-scaled log-softmax/probability semantics and KL divergence with the conventional temperature-squared scaling. Make the temperature finite and strictly positive.
+- Combine distillation loss and optional supervised student loss with explicit, validated weights. Define whether weights are normalized or used as supplied; do not silently renormalize.
+- Respect padding/ignore masks and make reduction semantics explicit. Test numerical values, temperature behavior, shape errors, masking, finite outputs, and student-only gradient flow.
+- Treat teacher logits as detached targets. Verify teacher gradients remain absent and student gradients are non-zero for a non-degenerate test case.
+
+Trainer integration:
+- Reuse the existing canonical trainer and optimizer lifecycle where possible. A distillation trainer should not fork checkpointing, scheduling, metrics, gradient accumulation, or failure handling.
+- The current `NNModule`/canonical trainer path is primarily single-`GradTensor` output plus a `TrainingLossFunction(predictions, targets)` contract. Audit this limitation before implementing feature/attention losses; those require structured model outputs or a typed multi-output forward contract.
+- Keep public configuration immutable and validated. Prefer builder/factory ergonomics, but expose objective contracts independently so custom objectives can be composed and tested without constructing a full training run.
+- Record teacher/student identifiers, objective configuration, temperature, objective weights, tokenizer/preprocessing versions, and dataset/cache provenance in run metadata and checkpoints.
+
+Capability status: planned until logits distillation has numerical tests, gradient-isolation tests, a runnable example, and a documented supported model/output contract. Do not claim generic or multimodal distillation support from the existence of configuration classes alone.
+
 ### `training/` — The Training Engine
 * `training/api/tafkir-trainer-api`: Contracts for `Trainer`, `TrainingListener`, `EpochSession`, and callbacks.
 * `training/loop/tafkir-trainer`: Main training loop engine supporting gradient accumulation and validation steps.
