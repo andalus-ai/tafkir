@@ -23,6 +23,14 @@ class QuantizerAvailabilityTest {
                 () -> new AutoRoundQuantizerAdapter().quantizeTensor(null, QuantConfig.autoRound()));
         assertThrows(UnsupportedOperationException.class,
                 () -> new TurboQuantAdapter().quantizeTensor(null, QuantConfig.turbo()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> new GPTQQuantizerAdapter().dequantizeTensor(null, QuantConfig.int4Gptq()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> new AWQQuantizerAdapter().dequantizeTensor(null, QuantConfig.awq(4, 128)));
+        assertThrows(UnsupportedOperationException.class,
+                () -> new AutoRoundQuantizerAdapter().dequantizeTensor(null, QuantConfig.autoRound()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> new TurboQuantAdapter().dequantizeTensor(null, QuantConfig.turbo()));
     }
 
     @Test
