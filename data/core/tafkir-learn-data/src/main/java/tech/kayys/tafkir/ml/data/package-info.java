@@ -7,4 +7,5 @@
  * tech.kayys.tafkir.ml.data.Dataset)}. The legacy API remains available
  * while callers migrate; it is not the place for new capabilities.</p>
  */
+@Deprecated(forRemoval = false)
 package tech.kayys.tafkir.ml.data;
