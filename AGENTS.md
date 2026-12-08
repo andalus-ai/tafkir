@@ -45,6 +45,32 @@ These are entry points over shared APIs, not separate training implementations. 
 - Inspect actual Gradle modules and current implementations before creating or renaming module boundaries. Proposed architecture is a target, not evidence that a module exists.
 - Keep public APIs independently consumable and document JDK, dependency, device, and native-runtime requirements.
 
+## Data foundation and API consolidation
+
+- The data module currently contains overlapping APIs in `tech.kayys.tafkir.ml.data` and `tech.kayys.tafkir.train.data`. Treat this as a migration/consolidation issue, not as two intentionally independent data frameworks.
+- Prefer `tech.kayys.tafkir.train.data` for new training-pipeline integrations because the canonical trainer consumes its `DataLoader.Batch` contract and it contains the broader training-oriented data capabilities. The legacy `tech.kayys.tafkir.ml.data` package is deprecated for new use; use `DatasetAdapters.fromLegacy(...)` or `DatasetAdapters.toLegacy(...)` for incremental migration. Do not add new public features to the legacy package.
+- Before removing, relocating, or changing either package, inspect public API usage across the repository, tests, examples, Gradle module dependencies, and downstream integration points. Preserve source/binary compatibility where practical with deprecated adapters or forwarding facades; document any unavoidable breaking change.
+- Consolidate shared algorithms and validation rules into one implementation. Compatibility packages should delegate to the canonical implementation rather than copy/paste it. The new `DatasetAdapters` are a migration bridge, not a reason to retain duplicate algorithms indefinitely. Do not create a third dataset namespace.
+- Keep generic data abstractions independent of model execution and gradient computation where possible. Tensor-specific batches, collation, and adapters may live in an Aljabr-facing integration boundary; do not let generic dataset loading require autograd merely because a specialized tensor batch type currently uses `GradTensor`.
+- Keep data loading lazy and bounded where appropriate. Make sampling, shuffling, splitting, and epoch behavior reproducible from explicit seeds/state. Test empty/small datasets, invalid indices/configuration, partial batches, deterministic epoch behavior, and resource cleanup for streaming sources.
+- Multimodal dataset support must preserve modality alignment and metadata. Avoid duplicating audio/image/video decoding or preprocessing already owned by Aljabr or shared ecosystem libraries; use explicit adapters.
+
+## JDK and Java API policy
+
+- The strategic target for Tafkir is JDK 28, aligned with the wider Aljabr/AQLI ecosystem. Update toolchains, compiler plugins, CI matrices, and documentation deliberately and consistently; do not claim JDK 28 support until the full build and supported workflows pass on that JDK.
+- Use modern Java features when they improve correctness, performance, memory behavior, or API clarity. Prefer ordinary stable Java APIs for public contracts.
+- Treat preview APIs (including Valhalla value-object features where previewed) and the Vector API according to their actual JDK status. Isolate preview/incubator usage behind internal implementation boundaries, enable it only in the required modules/tasks, and provide a practical fallback when a capability is optional.
+- Do not introduce value classes, vectorization, FFM, or native access speculatively. Benchmark representative workloads and verify semantic equivalence before adopting specialized paths.
+- Keep Gradle, Kotlin, annotation processors, test tooling, and publishing plugins compatible with the selected JDK. A toolchain declaration alone is not proof that the complete build supports that JDK.
+
+## Change validation and migration discipline
+
+- Make architecture changes in small, reviewable steps. Avoid broad package renames, mass deletion, or module reshaping without a usage inventory and migration plan.
+- For a data API consolidation, run the data module's full test suite and compile dependent trainer, preprocessing, multimodal, and integration modules. Add parity tests where compatibility adapters delegate to the canonical implementation.
+- For changes to Aljabr-facing tensor/autograd/optimizer integration, validate numerical correctness and gradient/state semantics against Aljabr contracts; compilation alone is insufficient.
+- Keep docs, examples, and API signatures synchronized. Prefer updating existing architecture and training docs over creating parallel documents that describe the same system.
+- Report exactly what was changed and tested. If the repository cannot be built or tested in the available environment, state that limitation instead of implying validation succeeded.
+
 ## Cross-project acceptance criteria
 
 - Tafkir can train/adapt/evaluate using Aljabr foundations without depending on AQLI internals.
