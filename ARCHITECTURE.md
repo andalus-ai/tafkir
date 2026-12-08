@@ -89,7 +89,8 @@ ModelExporter.export(trainer.getModel(), Path.of("checkpoints/model.safetensors"
 ### `data/` — Data Ingestion & Transformation
 * `data/core/tafkir-learn-data`: Canonical training data API in `tech.kayys.tafkir.train.data`, including datasets, loaders, samplers, batching, and multimodal dataset support.
 * `tech.kayys.tafkir.ml.data` is a deprecated compatibility namespace. `DatasetAdapters` bridges legacy datasets to and from the canonical `train.data.Dataset`; new capabilities belong in the canonical namespace.
-* Keep generic sample/dataset contracts independent from tensor/autograd integration where practical; tensor batches are an explicit specialized boundary.
+* The current artifact still exposes `GradTensor` through `Dataset.Sample` and tensor-specific `DataLoader` APIs. Its autograd dependency is therefore intentionally exported with Gradle `api` (not hidden as `implementation`).
+* Target artifact split: generic datasets, loaders, samplers, and transforms must compile without Aljabr autograd; tensor samples, tensor datasets, collation, padded batches, and tensor loader builders belong in a separate Aljabr integration artifact. Do not remove the current dependency until those public contracts and their consumers have migrated.
 
 ### `models/` & `ml/` — Neural Layers & Architectures
 * `models/nn-core/tafkir-nn`: Foundational neural building blocks (`Sequential`, `Linear`, `Conv2d`, `Dropout`, `LayerNorm`, `Attention`).
