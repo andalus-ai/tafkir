@@ -366,6 +366,25 @@ public class DatasetTest {
         assertThrows(IllegalArgumentException.class, () -> Dataset.<Integer>of().sampleWithReplacement(1, 1L));
     }
 
+    @Test
+    public void testLegacyWindowAdapterMatchesCanonicalImplementation() {
+        Dataset<Integer> legacy = Dataset.of(1, 2, 3, 4, 5, 6, 7, 8);
+        tech.kayys.tafkir.train.data.Dataset<Integer> canonical =
+                tech.kayys.tafkir.train.data.Dataset.of(1, 2, 3, 4, 5, 6, 7, 8);
+
+        List<Dataset.Window<Integer>> legacyWindows = legacy.windowed(3, 2, 2).toList();
+        List<tech.kayys.tafkir.train.data.Dataset.Window<Integer>> canonicalWindows =
+                canonical.windowed(3, 2, 2).toList();
+
+        assertEquals(canonicalWindows.size(), legacyWindows.size());
+        for (int i = 0; i < legacyWindows.size(); i++) {
+            assertEquals(canonicalWindows.get(i).inputs(), legacyWindows.get(i).inputs());
+            assertEquals(canonicalWindows.get(i).targets(), legacyWindows.get(i).targets());
+        }
+        assertThrows(IllegalArgumentException.class, () -> legacy.windowed(0, 1, 1));
+        assertThrows(IllegalArgumentException.class, () -> canonical.windowed(0, 1, 1));
+    }
+
     private static Map<String, Integer> labelCounts(Dataset<LegacyExample> dataset) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (int i = 0; i < dataset.size(); i++) {
