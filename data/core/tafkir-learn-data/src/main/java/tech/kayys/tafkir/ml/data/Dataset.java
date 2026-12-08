@@ -5,10 +5,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Random;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.IntStream;
 import tech.kayys.tafkir.ml.autograd.GradTensor;
 
 /**
@@ -342,34 +340,5 @@ public interface Dataset<T> {
         }
     }
 
-    private static List<Integer> shuffledIndices(int size, long seed) {
-        List<Integer> indices = new ArrayList<>(IntStream.range(0, size).boxed().toList());
-        Collections.shuffle(indices, new Random(seed));
-        return indices;
-    }
 
-    private static void requireTrainFraction(double trainFraction) {
-        if (!Double.isFinite(trainFraction) || trainFraction <= 0.0 || trainFraction >= 1.0) {
-            throw new IllegalArgumentException("trainFraction must be finite and between 0 and 1");
-        }
-    }
-
-    private static int[] threeWayCounts(int size, double trainFraction, double validationFraction) {
-        if (!Double.isFinite(trainFraction) || !Double.isFinite(validationFraction)) {
-            throw new IllegalArgumentException("split fractions must be finite");
-        }
-        if (trainFraction <= 0.0 || validationFraction <= 0.0 || trainFraction + validationFraction >= 1.0) {
-            throw new IllegalArgumentException(
-                    "trainFraction and validationFraction must be positive and leave a positive test fraction");
-        }
-        if (size < 3) {
-            throw new IllegalArgumentException(
-                    "dataset must contain at least three samples for train/validation/test split");
-        }
-        int trainCount = (int) Math.round(size * trainFraction);
-        int validationCount = (int) Math.round(size * validationFraction);
-        trainCount = Math.max(1, Math.min(size - 2, trainCount));
-        validationCount = Math.max(1, Math.min(size - trainCount - 1, validationCount));
-        return new int[] {trainCount, validationCount, size - trainCount - validationCount};
-    }
 }
