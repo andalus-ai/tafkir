@@ -92,6 +92,30 @@ ModelExporter.export(trainer.getModel(), Path.of("checkpoints/model.safetensors"
 * The current artifact still exposes `GradTensor` through `Dataset.Sample` and tensor-specific `DataLoader` APIs. Its autograd dependency is therefore intentionally exported with Gradle `api` (not hidden as `implementation`).
 * Target artifact split: generic datasets, loaders, samplers, and transforms must compile without Aljabr autograd; tensor samples, tensor datasets, collation, padded batches, and tensor loader builders belong in a separate Aljabr integration artifact. Do not remove the current dependency until those public contracts and their consumers have migrated.
 
+#### Tensor/autograd coupling inventory
+
+The current boundary is broader than a single sample record:
+
+| Surface | Current coupling | Migration direction |
+|---|---|---|
+| `Dataset.Sample` | Public record contains input and label `GradTensor` values | Introduce a dedicated tensor sample type; retain the nested record only as a deprecated compatibility bridge |
+| `DataLoader<T>` | Generic iteration and mapping coexist with tensor builders, tensor collators, tensor dataset factories, and tensor-specific metrics | Keep generic loader behavior in the generic API; move tensor factories/collation and tensor result types behind an optional integration |
+| `DataLoader.Batch` / `PaddedBatch` | Public result containers hold `GradTensor` values, masks, and lengths | Relocate to the tensor integration and expose adapters for existing callers |
+| `TensorDataLoaderBuilderSupport` | Builder methods accept `GradTensor[]` length extractors and tensor datasets | Move with the tensor loader builder |
+| `TensorDatasetSupport` / `TensorDatasetSamples` | Store, split, and materialize arrays of `GradTensor` | Move with tensor datasets |
+| `TensorCollators`, `TensorBatchCollator`, `TensorBatching` | Stack, pad, mask, and validate tensor batches | Move with tensor collation; keep generic batch materialization separate |
+
+The generic `DataLoader<T>` currently shares one public class with tensor-specific static APIs and nested result types. Do not declare the artifact tensor-independent until that public surface has been split, not merely until generic methods stop importing `GradTensor`.
+
+#### Safe extraction sequence
+
+1. Add dedicated tensor types and a separately buildable Aljabr integration module; keep existing public nested types as deprecated adapters.
+2. Move tensor dataset storage, tensor collation, padded batches, tensor-specific sampling extractors, and tensor loader builders behind that module.
+3. Keep generic `Dataset<T>`, generic `DataLoader<T>`, generic samplers, and generic transforms free of Aljabr/autograd imports.
+4. Migrate Tafkir trainer, NLP/model integrations, examples, and downstream callers to the new tensor integration API.
+5. Add a consumer compile test that depends only on the generic data artifact and another that opts into the tensor integration.
+6. Only then change the generic artifact dependency graph and consider a major-version removal of deprecated nested tensor APIs.
+
 ### `models/` & `ml/` — Neural Layers & Architectures
 * `models/nn-core/tafkir-nn`: Foundational neural building blocks (`Sequential`, `Linear`, `Conv2d`, `Dropout`, `LayerNorm`, `Attention`).
 * `models/nn-vision/tafkir-nn-cnn`: Convolutional vision blocks and backbones.
