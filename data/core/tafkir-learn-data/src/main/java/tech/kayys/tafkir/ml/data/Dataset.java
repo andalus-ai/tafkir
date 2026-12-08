@@ -15,7 +15,8 @@ import tech.kayys.tafkir.ml.autograd.GradTensor;
 public interface Dataset<T> {
 
     static <T> Dataset<T> from(List<? extends T> items) {
-        return new InMemoryDataset<>(items);
+        return tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(
+                tech.kayys.tafkir.train.data.Dataset.from(items));
     }
 
     static <L, R> Dataset<Pair<L, R>> zip(Dataset<? extends L> left, Dataset<? extends R> right) {
@@ -33,7 +34,8 @@ public interface Dataset<T> {
     T get(int index);
 
     default <R> Dataset<R> map(Function<? super T, ? extends R> mapper) {
-        return new MappedDataset<>(this, mapper);
+        return tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(
+                tech.kayys.tafkir.train.data.DatasetAdapters.fromLegacy(this).map(mapper));
     }
 
     default <U> Dataset<Pair<T, U>> zip(Dataset<? extends U> other) {
@@ -81,7 +83,8 @@ public interface Dataset<T> {
     }
 
     default Dataset<T> filter(Predicate<? super T> predicate) {
-        return new FilteredDataset<>(this, predicate);
+        return tech.kayys.tafkir.train.data.DatasetAdapters.toLegacy(
+                tech.kayys.tafkir.train.data.DatasetAdapters.fromLegacy(this).filter(predicate));
     }
 
     default List<T> toList() {
