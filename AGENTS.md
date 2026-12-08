@@ -59,6 +59,18 @@ These are entry points over shared APIs, not separate training implementations. 
 - Keep data loading lazy and bounded where appropriate. Make sampling, shuffling, splitting, and epoch behavior reproducible from explicit seeds/state. Test empty/small datasets, invalid indices/configuration, partial batches, deterministic epoch behavior, and resource cleanup for streaming sources.
 - Multimodal dataset support must preserve modality alignment and metadata. Avoid duplicating audio/image/video decoding or preprocessing already owned by Aljabr or shared ecosystem libraries; use explicit adapters.
 
+## Knowledge distillation
+
+- Treat knowledge distillation as a Tafkir-owned training workflow. Aljabr owns tensor/autograd math and optimizer primitives; Tafkir owns teacher/student orchestration, objectives, weighting, data flow, evaluation, caching, and provenance; AQLI is optional teacher-serving integration only.
+- Audit the canonical trainer and model-output contracts before adding a distillation trainer. Reuse existing training lifecycle, optimizer, checkpoint, metric, and failure-handling infrastructure; do not fork a second training runtime.
+- Implement logits distillation first. Validate teacher/student tensor dimensions, finite positive temperature, objective weights, reduction, masks/ignore indices, and temperature-squared KL scaling. Never silently normalize user-supplied objective weights.
+- Teacher outputs must be detached/evaluation-only. The teacher must not accumulate gradients or receive optimizer updates; verify this with gradient-isolation tests. The student must receive gradients for a non-degenerate objective.
+- Keep objective contracts independently testable and composable. Do not add placeholder feature/attention/multimodal APIs until structured model outputs, layer mapping, projection, and gradient semantics are defined.
+- Support different teacher/student architectures through explicit output adapters; do not assume identical hidden sizes, vocabularies, tokenizers, or sequence lengths.
+- Any offline teacher-output cache must be versioned and tied to teacher identity, tokenizer/preprocessing identity, dataset provenance, output schema, and cache format. Avoid unbounded in-memory caches.
+- Record teacher/student identity and distillation configuration in run metadata/checkpoints. Distinguish planned, partial, experimental, and implemented capabilities in documentation and examples.
+- Add runnable examples and numerical/gradient tests before claiming support. Validate both objective math and integration with the canonical trainer.
+
 ## JDK and Java API policy
 
 - The strategic target for Tafkir is JDK 28, aligned with the wider Aljabr/AQLI ecosystem. Update toolchains, compiler plugins, CI matrices, and documentation deliberately and consistently; do not claim JDK 28 support until the full build and supported workflows pass on that JDK.
