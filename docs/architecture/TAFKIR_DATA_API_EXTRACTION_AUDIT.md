@@ -1,0 +1,91 @@
+# Tafkir Data API Extraction Audit
+
+**Snapshot:** 2026-12-09  
+**Repository baseline:** `main` at `276738475c76c4feababcc83d3345f3872b4667c`  
+**Scope:** `:data:core:tafkir-learn-data`, its Gradle wiring, and the generic/tensor API boundary.  
+**Status:** Source inventory; not a completed repository-wide or downstream-consumer inventory.
+
+## Executive decision
+
+Do not move or delete data classes in this slice. The current API mixes generic dataset operations and tensor/autograd-specific public types inside the same public classes and artifact. A mechanical file move would either break existing callers or leave the supposedly generic artifact coupled to Aljabr.
+
+Keep `tech.kayys.tafkir.train.data` as the canonical namespace for now and `tech.kayys.tafkir.ml.data` as the deprecated compatibility namespace. Before an artifact split, decide the public compatibility/versioning strategy for the tensor-specific members currently exposed from canonical classes. Do not introduce a third parallel Dataset/DataLoader namespace.
+
+## Repository and Gradle inventory
+
+| Item | Current evidence | Implication |
+|---|---|---|
+| Canonical data implementation | `:data:core:tafkir-learn-data` maps to `data/core/tafkir-learn-data` | This is the actual module to audit and migrate first |
+| Existing `:data:core:tafkir-data` | `data/core/tafkir-data` contains `tech.kayys.tafkir.data` image augmentation and MNIST dataset code | It is a separate older data module; do not silently repurpose it as the training data API |
+| `:data:core:tafkir-train-data` | `settings.gradle.kts` declares a conditional alias to `data/core/tafkir-train-data`, but that directory is absent from the inspected main tree | This is not currently a real Gradle project or a ready-made extraction target |
+| Aljabr dependency | `tafkir-learn-data/build.gradle.kts` declares `api(project(":ml:tafkir-ml-autograd"))` | Autograd is part of the published compile-time surface today |
+| Other data dependencies | Aljabr model/tokenizer SPIs are currently `implementation` dependencies | Reassess separately; do not change them as part of the tensor split without API evidence |
+
+## Public API coupling inventory
+
+### Generic-looking contracts with direct tensor leakage
+
+- `train/data/Dataset.java` imports `GradTensor` for the nested public `Dataset.Sample(GradTensor input, GradTensor label)` record. The other dataset operations are generic, but this nested type prevents the class from being compiled without autograd.
+- `train/data/DataLoader.java` is 2,146 lines and imports both `GradTensor` and `VectorOps`. It combines generic iteration/builders with tensor-specific builders, collation, tensor dataset factories/splits, sequence-length helpers, and nested tensor batch result records.
+- `train/data/GenericDataLoaderBuilderSupport.java` has no direct `GradTensor` reference, but calls static sampler/length helpers on `DataLoader`. Its true extraction boundary therefore depends on which of those helpers are generic.
+- `train/data/GenericDataLoaderRuntime.java` has no direct `GradTensor` import, but currently calls `TensorBatching` for batch-count and fixed-batch behavior. That dependency must be inverted or extracted before this runtime can be moved to a tensor-free artifact.
+
+### Tensor-specialized implementation files
+
+| File | Observed responsibility | Target ownership |
+|---|---|---|
+| `TensorDataLoaderBuilderSupport.java` | Tensor dataset builder and `GradTensor[]` length extraction | Optional Aljabr/tensor integration |
+| `TensorDatasetSupport.java` | Tensor sample storage and tensor split delegation | Optional Aljabr/tensor integration |
+| `TensorDatasetSamples.java` | Tensor tuple validation/materialization and batched tensor splitting | Optional Aljabr/tensor integration |
+| `TensorCollators.java` | Stack/pad/mask tensor samples and create tensor batches | Optional Aljabr/tensor integration |
+| `TensorBatchCollator.java` | Tensor dataset collation facade | Optional Aljabr/tensor integration |
+| `TensorBatching.java` | Tensor batch planning helpers currently called by generic runtime | Split generic batching math from tensor materialization |
+| `TensorDatasetSplits.java`, `ClassStratifiedTensorDatasetSplits.java`, `MultiLabelStratifiedTensorDatasetSplits.java` | Tensor-specific split/fold operations | Optional Aljabr/tensor integration |
+| `TensorDataLoaderRuntime.java`, `TensorDataLoaderConfig.java`, `TensorDataLoaderBuilderState.java` | Tensor loader runtime/configuration | Optional Aljabr/tensor integration |
+
+The tensor surface is larger than the nested `Dataset.Sample` record. In particular, `DataLoader.Batch`, `DataLoader.PaddedBatch`, `DataLoader.TensorDatasetAdapter`, `DataLoader.TensorBuilder`, and the many tensor factory/split methods are public members of the current `DataLoader` class.
+
+## Compatibility and packaging constraint
+
+The current canonical FQCNs are already used for both generic and tensor-specialized members. Splitting the current `DataLoader` into two artifacts while preserving the same fully qualified class is not a simple source-file move: the generic and tensor classes cannot both define `tech.kayys.tafkir.train.data.DataLoader` on the same classpath.
+
+A compatible staged design therefore needs an explicit decision among:
+1. Keep the current public class/artifact as a compatibility facade for a transition period, accepting that its published API still exposes autograd until a planned breaking release.
+2. Introduce a clearly named tensor integration API (for example, a dedicated tensor loader/batch facade) and deprecate tensor-specific static/nested members on `DataLoader`; remove those members only under the repository's chosen compatibility policy.
+3. Publish a generic-only artifact after generic public types and their dependencies are genuinely tensor-free, with the tensor integration artifact depending on that generic artifact.
+
+Do not claim the generic artifact is tensor-independent while `Dataset.Sample`, `DataLoader.Batch`, or other public generic-class members still expose `GradTensor`. Do not add a parallel API namespace simply to avoid making the compatibility decision.
+
+## Legacy namespace status
+
+The `ml/data` package remains present beside `train/data` in the same Gradle artifact, including its own `Dataset.java` and `DataLoader.java` implementations. PR #22 added lazy `DatasetAdapters` and deprecation/migration guidance, but that bridge alone does not prove the legacy implementation delegates all shared algorithms to the canonical implementation.
+
+Before consolidating or deleting legacy files, inventory every in-repository reference in source, tests, examples, Gradle module dependencies, reflection/service descriptors, and public documentation. Also identify known downstream consumers where possible. Preserve compatibility with delegating adapters where feasible; do not assume the dataset adapter covers legacy DataLoader or tensor APIs.
+
+## Required next implementation sequence
+
+1. **Complete consumer inventory.** Search both package namespaces across production source, tests, examples, scripts, generated code, service descriptors, and module dependencies. Record each consumer and whether it uses generic or tensor-specific APIs. Include downstream repositories only where their source is available.
+2. **Extract generic mechanics in place first.** Remove generic runtime's dependency on `TensorBatching`; isolate batch-count, epoch-index, and batch-plan algorithms in tensor-free helpers. Make the generic builder depend on generic sampler/length contracts rather than tensor-bearing `DataLoader` static methods.
+3. **Define typed tensor boundary.** Design tensor sample, tensor dataset, collator, batch, padded-batch, and loader contracts as an opt-in Aljabr integration. Keep model/autograd imports out of generic contracts.
+4. **Add compile-time consumer fixtures.** One fixture must compile against the generic artifact without Aljabr/autograd on its classpath; another must compile with the tensor integration. These are stronger evidence than package-level unit tests.
+5. **Migrate consumers and compatibility facades.** Migrate canonical trainer, preprocessing, NLP/model, multimodal, and examples. Keep deprecated entry points delegating to canonical implementations where possible.
+6. **Remove dependency only after proof.** Change the generic artifact's dependency graph only after both fixtures and all affected module tests pass. Retain or remove old nested APIs according to an explicit release/compatibility decision.
+
+## Validation requirements
+
+- Run the complete `:data:core:tafkir-learn-data:test` suite after each behavioral extraction.
+- Compile dependent trainer, preprocessing, NLP/model, multimodal, and integration modules.
+- Add parity tests for legacy-to-canonical delegation and preserve lazy behavior.
+- Test generic compile fixtures with no Aljabr artifacts present; test tensor integration separately.
+- Verify deterministic sampling/epoch behavior, partial batches, empty/small datasets, invalid shapes/configuration, and streaming resource cleanup.
+- Run the repository boundary checks and inspect generated POM/module metadata for the new dependency graph.
+- Report unrun builds or unavailable downstream consumer scans explicitly; source inventory is not runtime validation.
+
+## Explicit non-goals for this slice
+
+- No new dataframe implementation.
+- No new dataset namespace.
+- No wholesale package rename or mass deletion.
+- No change to Aljabr tensor/autograd semantics.
+- No claim of JDK 28 build support based only on the toolchain target.
+- No removal of the current autograd dependency before the public API and consumer migration are proven.

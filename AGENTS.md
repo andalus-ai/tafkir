@@ -106,3 +106,11 @@ These are entry points over shared APIs, not separate training implementations. 
 - Do not use the legacy unleased `getZeroCopy(...)` API for new code. Prefer a provider capability such as `BorrowableMemoryStore`; if a provider cannot guarantee the borrow lifetime, copy into caller-owned memory and describe that copy honestly.
 - A memory-store borrow is not a checkpoint, durable artifact, dataset store, or training-state persistence mechanism. Tafkir owns checkpoint lifecycle and should use portable filesystem/object-store artifact formats for durable training outputs.
 - Keep native LibTorch execution tests separate from portable memory-contract tests. Do not catch broad runtime exceptions and report the test as successful; explicitly skip native tests when their required native runtime is not provisioned.
+
+
+## Data API extraction audit
+
+- The current repository-grounded data API extraction inventory and staged migration plan are maintained in [TAFKIR_DATA_API_EXTRACTION_AUDIT.md](docs/architecture/TAFKIR_DATA_API_EXTRACTION_AUDIT.md). Read it before moving data classes, changing the `:data:core:tafkir-learn-data` dependency graph, or creating a replacement data artifact.
+- Treat the audit as a source snapshot, not proof of a complete downstream consumer scan or passing build. Refresh it when source/module boundaries change.
+- In particular, `Dataset.Sample`, `DataLoader.Batch`, `DataLoader.PaddedBatch`, `DataLoader.TensorDatasetAdapter`, tensor builders, and generic runtime calls into `TensorBatching` are part of the current coupling. A generic-only artifact must not expose these Aljabr/autograd types.
+- The current `:data:core:tafkir-train-data` settings entry is conditional; the corresponding `data/core/tafkir-train-data` directory is not present in the audited main tree. Do not treat it as an existing module.
