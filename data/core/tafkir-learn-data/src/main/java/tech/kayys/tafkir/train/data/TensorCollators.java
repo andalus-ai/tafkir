@@ -18,6 +18,13 @@ final class TensorCollators {
         return TensorCollators::collateSamples;
     }
 
+    static Function<List<tech.kayys.tafkir.train.data.tensor.TensorSample>, DataLoader.Batch>
+            tensorSampleBatchCollate() {
+        return batch -> collateSamples(batch.stream()
+                .map(sample -> Dataset.Sample.from(sample))
+                .toList());
+    }
+
     static Function<List<Dataset.Pair<GradTensor, GradTensor>>, DataLoader.Batch> tensorPairBatchCollate() {
         return TensorCollators::collatePairs;
     }
