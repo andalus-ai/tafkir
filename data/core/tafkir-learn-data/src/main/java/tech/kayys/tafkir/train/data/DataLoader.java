@@ -257,6 +257,15 @@ public class DataLoader<T> implements Iterable<List<T>> {
     }
 
     /**
+     * Collate the dedicated tensor sample type. Prefer this API for new tensor
+     * training code; {@link Dataset.Sample} remains as a deprecated compatibility type.
+     */
+    public static Function<List<tech.kayys.tafkir.train.data.tensor.TensorSample>, Batch>
+            tensorSampleBatchCollate() {
+        return TensorCollators.tensorSampleBatchCollate();
+    }
+
+    /**
      * Collate generic tensor pairs into a tensor training batch.
      *
      * <p>The pair's left tensor becomes {@link Batch#inputs()} and the right tensor
