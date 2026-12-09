@@ -205,7 +205,23 @@ public interface Dataset<T> {
         return GenericDatasetSplits.repeatedStratifiedKFold(this, labelExtractor, folds, repeats, seed);
     }
 
-    record Sample(GradTensor input, GradTensor label) {}
+    /**
+     * @deprecated Use {@code tech.kayys.tafkir.train.data.tensor.TensorSample}
+     * from the optional tensor integration API. This nested type remains for
+     * source compatibility during the data API migration.
+     */
+    @Deprecated(since = "0.2", forRemoval = false)
+    record Sample(GradTensor input, GradTensor label) {
+        public tech.kayys.tafkir.train.data.tensor.TensorSample toTensorSample() {
+            return new tech.kayys.tafkir.train.data.tensor.TensorSample(input, label);
+        }
+
+        public static Sample from(
+                tech.kayys.tafkir.train.data.tensor.TensorSample sample) {
+            Objects.requireNonNull(sample, "sample must not be null");
+            return new Sample(sample.input(), sample.label());
+        }
+    }
 
     record Pair<L, R>(L left, R right) {}
 
