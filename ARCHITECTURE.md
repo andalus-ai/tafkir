@@ -105,6 +105,8 @@ The current boundary is broader than a single sample record:
 | `TensorDatasetSupport` / `TensorDatasetSamples` | Store, split, and materialize arrays of `GradTensor` | Move with tensor datasets |
 | `TensorCollators`, `TensorBatchCollator`, `TensorBatching` | Stack, pad, mask, and validate tensor batches | Move with tensor collation; keep generic batch materialization separate |
 
+A first compatibility-preserving migration step now exists: `tech.kayys.tafkir.train.data.tensor.TensorSample` is the preferred explicit tensor sample contract, `Dataset.Sample` remains deprecated and converts in both directions, and `DataLoader.tensorSampleBatchCollate()` accepts the new type. This is an API migration seam, not yet an artifact split: both APIs still ship from `tafkir-learn-data` and still require the autograd API dependency.
+
 The generic `DataLoader<T>` currently shares one public class with tensor-specific static APIs and nested result types. Do not declare the artifact tensor-independent until that public surface has been split, not merely until generic methods stop importing `GradTensor`.
 
 #### Safe extraction sequence
