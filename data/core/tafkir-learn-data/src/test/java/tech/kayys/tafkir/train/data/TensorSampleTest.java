@@ -31,8 +31,41 @@ class TensorSampleTest {
     }
 
     @Test
+    void tensorPackageFacadeBuildsAndCollatesLoaders() {
+        var dataset = new DataLoader.TensorDatasetAdapter() {
+            @Override
+            public int size() {
+                return 2;
+            }
+
+            @Override
+            public GradTensor[] get(int index) {
+                return switch (index) {
+                    case 0 -> new GradTensor[] {
+                        GradTensor.of(new float[] {1f, 2f}, 2),
+                        GradTensor.of(new float[] {0f}, 1)
+                    };
+                    case 1 -> new GradTensor[] {
+                        GradTensor.of(new float[] {3f, 4f}, 2),
+                        GradTensor.of(new float[] {1f}, 1)
+                    };
+                    default -> throw new IndexOutOfBoundsException(index);
+                };
+            }
+        };
+
+        var loader = tech.kayys.tafkir.train.data.tensor.TensorDataLoaders.builder(dataset)
+                .batchSize(2)
+                .build();
+        var batch = loader.iterator().next();
+
+        assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, batch.inputs().data(), 1e-6f);
+        assertArrayEquals(new float[] {0f, 1f}, batch.labels().data(), 1e-6f);
+    }
+
+    @Test
     void dedicatedTensorSamplesUsePublicDataLoaderCollator() {
-        var collator = DataLoader.tensorSampleBatchCollate();
+        var collator = tech.kayys.tafkir.train.data.tensor.TensorDataLoaders.batchCollate();
         DataLoader.Batch batch = collator.apply(List.of(
                 new TensorSample(GradTensor.of(new float[] {1f, 2f}, 2), GradTensor.of(new float[] {0f}, 1)),
                 new TensorSample(GradTensor.of(new float[] {3f, 4f}, 2), GradTensor.of(new float[] {1f}, 1))));
