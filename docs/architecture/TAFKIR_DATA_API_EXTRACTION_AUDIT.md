@@ -71,6 +71,13 @@ Before consolidating or deleting legacy files, inventory every in-repository ref
 5. **Migrate consumers and compatibility facades.** Migrate canonical trainer, preprocessing, NLP/model, multimodal, and examples. Keep deprecated entry points delegating to canonical implementations where possible.
 6. **Remove dependency only after proof.** Change the generic artifact's dependency graph only after both fixtures and all affected module tests pass. Retain or remove old nested APIs according to an explicit release/compatibility decision.
 
+## Incremental migration status (2026-12-10)
+
+- Added `train.data.tensor.TensorSample` and `TensorDataLoaders` as additive tensor-package entry points. Existing nested `Dataset.Sample` and tensor loader APIs remain available.
+- Added `train.data.tensor.TensorBatch` and `PaddedTensorBatch` with adapters to the nested `DataLoader.Batch` and `DataLoader.PaddedBatch` records. Validation is deliberately delegated to the established nested contracts to avoid behavioral drift.
+- These types still compile in `:data:core:tafkir-learn-data` and still depend on Aljabr autograd. They do not yet provide a tensor-independent generic artifact or prove that the Aljabr dependency can be downgraded.
+- Tests have been added for conversion, collation, padding, and defensive length-array copies; CI must complete the Tafkir compile/test stages before these changes are considered verified.
+
 ## Validation requirements
 
 - Run the complete `:data:core:tafkir-learn-data:test` suite after each behavioral extraction.
