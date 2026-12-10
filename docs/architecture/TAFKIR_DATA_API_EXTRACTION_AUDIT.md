@@ -77,6 +77,7 @@ Before consolidating or deleting legacy files, inventory every in-repository ref
 - Added `train.data.tensor.TensorSample` and `TensorDataLoaders` as additive tensor-package entry points. Existing nested `Dataset.Sample` and tensor loader APIs remain available.
 - Added `train.data.tensor.TensorBatch` and `PaddedTensorBatch` with adapters to the nested `DataLoader.Batch` and `DataLoader.PaddedBatch` records. Validation is deliberately delegated to the established nested contracts to avoid behavioral drift.
 - Added `train.data.tensor.TensorDatasets` as a focused entry point for tensor-backed dataset construction, classification/binary label encoding, and basic class/binary weighting helpers. It delegates to the established `DataLoader` factories and does not duplicate tensor materialization or weighting algorithms.
+- Added `train.data.tensor.TensorDatasetSplits` for random splits, k-fold/repeated k-fold, group k-fold, and time-series split entry points. The facade delegates to the established split factories; specialized stratified and multi-label variants remain on the compatibility surface pending a complete consumer/API inventory.
 - These types still compile in `:data:core:tafkir-learn-data` and still depend on Aljabr autograd. They do not yet provide a tensor-independent generic artifact or prove that the Aljabr dependency can be downgraded.
 - Tests have been added for conversion, collation, padding, and defensive length-array copies; CI must complete the Tafkir compile/test stages before these changes are considered verified.
 
