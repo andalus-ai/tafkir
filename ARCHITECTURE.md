@@ -154,12 +154,14 @@ Trainer integration:
 - Keep public configuration immutable and validated. Prefer builder/factory ergonomics, but expose objective contracts independently so custom objectives can be composed and tested without constructing a full training run.
 - Record teacher/student identifiers, objective configuration, temperature, objective weights, tokenizer/preprocessing versions, and dataset/cache provenance in run metadata and checkpoints.
 
-Current API foundation:
-- Implemented in `training/api/tafkir-trainer-api` under `tech.kayys.tafkir.trainer.api.distillation`: typed batch and teacher/student output contracts, separate teacher/student executor interfaces, a generic objective contract, a single-batch orchestration step, and validated logits-distillation configuration.
-- The API module intentionally has no tensor/autograd dependency. Its `DistillationStep` evaluates the teacher, student, and objective in order, but does not perform backward or optimizer updates.
-- This is an API foundation, not yet an end-to-end training capability. The Aljabr-backed KL objective, detached teacher execution, student-only backward/update, canonical trainer lifecycle integration, cache implementation, and runnable model example remain outstanding.
+Current implementation status:
+- The backend-neutral contracts live in `training/api/tafkir-trainer-api`: typed batch and output contracts, teacher/student executor interfaces, a generic objective contract, a single-batch orchestration step, and validated logits configuration. This API module remains free of tensor dependencies.
+- The optional Aljabr integration in `extensions/aljabr/tafkir-ml-aljabr` now contains `AljabrTeacherExecutor`, which pauses Aljabr autograd recording around teacher forward execution, and `AljabrLogitsDistillationObjective`, which computes temperature-scaled KL divergence with batch-mean reduction and the conventional (T^2) multiplier. It can combine this with Aljabr cross-entropy on optional class-index targets.
+- The objective currently accepts rank-two `[batch, classes]` logits only. It validates matching shapes and required supervised targets, borrows input tensors, and releases its intermediate tensors deterministically. Padding/ignore masks and token/sequence reductions are not implemented.
+- The Aljabr integration now exports only the tensor and trainer API contracts. The CPU backend is test-scoped rather than a mandatory runtime dependency, so consumers can choose their own Aljabr backend.
+- `DistillationStep` still performs teacher/student forward execution and objective evaluation only. Canonical trainer backward/update, optimizer/checkpoint/scheduler/metrics lifecycle integration, cache implementation, gradient-isolation tests, and a runnable end-to-end example remain outstanding.
 
-Capability status: partial (typed API foundation only). Do not claim logits or generic distillation training support until numerical KL tests, gradient-isolation tests, canonical trainer integration tests, a runnable example, and a documented supported model/output contract pass. Do not claim feature or multimodal support from the generic output types alone.
+Capability status: partial (logits objective and teacher no-recording adapter implemented; end-to-end training not yet integrated or validated). Do not claim full distillation training, mask support, feature/attention distillation, or multimodal distillation until the corresponding numerical, gradient, lifecycle, and example tests pass.
 
 ### `training/` — The Training Engine
 * `training/api/tafkir-trainer-api`: Contracts for `Trainer`, `TrainingListener`, `EpochSession`, and callbacks.
