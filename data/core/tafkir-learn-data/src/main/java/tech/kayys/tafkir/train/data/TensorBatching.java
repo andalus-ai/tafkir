@@ -2,7 +2,6 @@ package tech.kayys.tafkir.train.data;
 
 import java.util.List;
 import java.util.Objects;
-import tech.kayys.tafkir.train.data.internal.DataLoaderBatchingRules;
 
 final class TensorBatching {
     private TensorBatching() {
@@ -24,8 +23,8 @@ final class TensorBatching {
             boolean reshuffleEachEpoch,
             long epoch) {
         Objects.requireNonNull(dataset, "dataset must not be null");
-        int datasetSize = dataset.size();
-        return epochIndices(datasetSize, sampler, shuffle, shuffleSeed, reshuffleEachEpoch, epoch);
+        return GenericBatching.epochIndices(
+                dataset.size(), sampler, shuffle, shuffleSeed, reshuffleEachEpoch, epoch);
     }
 
     static List<Integer> epochIndices(
@@ -35,20 +34,15 @@ final class TensorBatching {
             Long shuffleSeed,
             boolean reshuffleEachEpoch,
             long epoch) {
-        return DataLoaderBatchingRules.epochIndices(
-                datasetSize,
-                sampler == null ? null : sampler::sample,
-                shuffle,
-                shuffleSeed,
-                reshuffleEachEpoch,
-                epoch);
+        return GenericBatching.epochIndices(
+                datasetSize, sampler, shuffle, shuffleSeed, reshuffleEachEpoch, epoch);
     }
 
     static int batchCount(int sampleCount, int batchSize, boolean dropLast) {
-        return DataLoaderBatchingRules.batchCount(sampleCount, batchSize, dropLast);
+        return GenericBatching.batchCount(sampleCount, batchSize, dropLast);
     }
 
     static List<List<Integer>> fixedBatches(List<Integer> indices, int batchSize, boolean dropLast) {
-        return DataLoaderBatchingRules.fixedBatches(indices, batchSize, dropLast);
+        return GenericBatching.fixedBatches(indices, batchSize, dropLast);
     }
 }
