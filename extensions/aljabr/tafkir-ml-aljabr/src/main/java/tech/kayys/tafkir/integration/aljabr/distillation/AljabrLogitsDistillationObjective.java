@@ -41,9 +41,9 @@ public final class AljabrLogitsDistillationObjective
             throw new IllegalArgumentException("teacher and student logits must have identical shapes: "
                     + teacherLogits.shape() + " != " + studentLogits.shape());
         }
-        if (studentLogits.shape().rank() < 2 || studentLogits.shape().dim(0) <= 0
-                || studentLogits.shape().dim(studentLogits.shape().rank() - 1) <= 0) {
-            throw new IllegalArgumentException("logits must have a non-empty batch and class dimension");
+        if (studentLogits.shape().rank() != 2 || studentLogits.shape().dim(0) <= 0
+                || studentLogits.shape().dim(1) <= 0) {
+            throw new IllegalArgumentException("logits must have shape [batch, classes] with non-empty dimensions");
         }
         if (config.supervisedWeight() > 0.0 && supervisedTargets.isEmpty()) {
             throw new IllegalArgumentException("supervised targets are required when supervisedWeight is positive");
@@ -85,10 +85,11 @@ public final class AljabrLogitsDistillationObjective
         Tensor teacherScaled = teacherLogits.div(temperature);
         Tensor studentScaled = studentLogits.div(temperature);
         try {
-            Tensor teacherProbabilities = teacherScaled.softmax(-1);
+            Tensor teacherLogProbabilities = teacherScaled.logSoftmax(-1);
             Tensor studentLogProbabilities = studentScaled.logSoftmax(-1);
             try {
-                Tensor teacherLogProbabilities = teacherProbabilities.log();
+                Tensor teacherProbabilities = teacherLogProbabilities.exp();
+                try {
                 try {
                     Tensor logDifference = teacherLogProbabilities.sub(studentLogProbabilities);
                     try {
@@ -112,11 +113,13 @@ public final class AljabrLogitsDistillationObjective
                         logDifference.release();
                     }
                 } finally {
+                    teacherProbabilities.release();
+                }
+                } finally {
                     teacherLogProbabilities.release();
                 }
             } finally {
                 studentLogProbabilities.release();
-                teacherProbabilities.release();
             }
         } finally {
             studentScaled.release();
