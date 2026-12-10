@@ -3,12 +3,14 @@ package tech.kayys.tafkir.train.data.tensor;
 import java.util.Objects;
 import tech.kayys.tafkir.ml.autograd.GradTensor;
 import tech.kayys.tafkir.train.data.DataLoader;
+import tech.kayys.tafkir.train.data.internal.DataLoaderTensorBatchValidationRules;
 
 /**
  * A padded tensor mini-batch with masks and original sequence lengths.
  *
- * <p>This additive tensor-package contract provides a migration target for
- * {@link DataLoader.PaddedBatch}; the existing nested type remains supported.</p>
+ * <p>This tensor-package contract validates itself through the shared tensor
+ * validation rules. The legacy nested type is used only by explicit conversion
+ * methods, not as an implementation dependency for construction.</p>
  */
 public record PaddedTensorBatch(
         GradTensor inputs,
@@ -19,15 +21,15 @@ public record PaddedTensorBatch(
         int[] labelLengths) {
 
     public PaddedTensorBatch {
-        DataLoader.PaddedBatch validated = new DataLoader.PaddedBatch(
-                Objects.requireNonNull(inputs, "inputs must not be null"),
-                Objects.requireNonNull(labels, "labels must not be null"),
-                Objects.requireNonNull(inputMask, "inputMask must not be null"),
-                Objects.requireNonNull(labelMask, "labelMask must not be null"),
-                Objects.requireNonNull(inputLengths, "inputLengths must not be null"),
-                Objects.requireNonNull(labelLengths, "labelLengths must not be null"));
-        inputLengths = validated.inputLengths();
-        labelLengths = validated.labelLengths();
+        inputs = DataLoaderTensorBatchValidationRules.requireTensor("inputs", inputs);
+        labels = DataLoaderTensorBatchValidationRules.requireTensor("labels", labels);
+        inputMask = DataLoaderTensorBatchValidationRules.requireTensor("inputMask", inputMask);
+        labelMask = DataLoaderTensorBatchValidationRules.requireTensor("labelMask", labelMask);
+        inputLengths = DataLoaderTensorBatchValidationRules.copyLengths("inputLengths", inputLengths);
+        labelLengths = DataLoaderTensorBatchValidationRules.copyLengths("labelLengths", labelLengths);
+        DataLoaderTensorBatchValidationRules.validatePadded("inputs", inputs, inputMask, inputLengths);
+        DataLoaderTensorBatchValidationRules.validatePadded("labels", labels, labelMask, labelLengths);
+        DataLoaderTensorBatchValidationRules.requireCompatibleBatchDimensions(inputs, labels);
     }
 
     public static PaddedTensorBatch from(DataLoader.PaddedBatch batch) {
