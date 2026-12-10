@@ -75,6 +75,23 @@ class AljabrLogitsDistillationObjectiveTest {
         }
     }
 
+    @Test
+    void rejectsNonMatrixLogitsBeforeComputingLoss() {
+        CpuBackend backend = new CpuBackend();
+        Tensor teacher = TensorFactory.of(new float[] { 1.0f, 0.0f }, backend, 2);
+        Tensor student = TensorFactory.of(new float[] { 0.0f, 1.0f }, backend, 2);
+        try {
+            var objective = new AljabrLogitsDistillationObjective(LogitsDistillationConfig.defaults());
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class,
+                    () -> objective.compute(teacher, student, java.util.Optional.empty()));
+        } finally {
+            student.release();
+            teacher.release();
+            backend.close();
+        }
+    }
+
     private static double softmaxProbability(double first, double second) {
         double max = Math.max(first, second);
         double firstExp = Math.exp(first - max);
