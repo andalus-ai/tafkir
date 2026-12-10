@@ -3,7 +3,7 @@
 **Snapshot:** 2026-12-09  
 **Repository baseline:** `main` at `276738475c76c4feababcc83d3345f3872b4667c`  
 **Scope:** `:data:core:tafkir-learn-data`, its Gradle wiring, and the generic/tensor API boundary.  
-**Status:** Source inventory; not a completed repository-wide or downstream-consumer inventory.
+**Status:** Source inventory plus Stage 1 generic batching extraction implemented on this branch; Gradle validation is pending. This is not a completed repository-wide or downstream-consumer inventory.
 
 ## Executive decision
 
@@ -27,8 +27,9 @@ Keep `tech.kayys.tafkir.train.data` as the canonical namespace for now and `tech
 
 - `train/data/Dataset.java` imports `GradTensor` for the nested public `Dataset.Sample(GradTensor input, GradTensor label)` record. The other dataset operations are generic, but this nested type prevents the class from being compiled without autograd.
 - `train/data/DataLoader.java` is 2,146 lines and imports both `GradTensor` and `VectorOps`. It combines generic iteration/builders with tensor-specific builders, collation, tensor dataset factories/splits, sequence-length helpers, and nested tensor batch result records.
-- `train/data/GenericDataLoaderBuilderSupport.java` has no direct `GradTensor` reference, but calls static sampler/length helpers on `DataLoader`. Its true extraction boundary therefore depends on which of those helpers are generic.
-- `train/data/GenericDataLoaderRuntime.java` has no direct `GradTensor` import, but currently calls `TensorBatching` for batch-count and fixed-batch behavior. That dependency must be inverted or extracted before this runtime can be moved to a tensor-free artifact.
+- `train/data/GenericDataLoaderBuilderSupport.java` has no direct `GradTensor` reference. Stage 1 routes sampler construction through `SamplerFactories` and generic length extraction through `GenericSequenceLengths`, rather than tensor-bearing `DataLoader` static methods.
+- `train/data/GenericDataLoaderRuntime.java` has no direct `GradTensor` import. Stage 1 removes its `TensorBatching` dependency; generic index planning and fixed-size batching now go through `GenericBatching`.
+- `train/data/TensorBatching.java` remains as a tensor-runtime facade and delegates shared index/batch planning to `GenericBatching`; tensor collation remains separate.
 
 ### Tensor-specialized implementation files
 
@@ -39,7 +40,7 @@ Keep `tech.kayys.tafkir.train.data` as the canonical namespace for now and `tech
 | `TensorDatasetSamples.java` | Tensor tuple validation/materialization and batched tensor splitting | Optional Aljabr/tensor integration |
 | `TensorCollators.java` | Stack/pad/mask tensor samples and create tensor batches | Optional Aljabr/tensor integration |
 | `TensorBatchCollator.java` | Tensor dataset collation facade | Optional Aljabr/tensor integration |
-| `TensorBatching.java` | Tensor batch planning helpers currently called by generic runtime | Split generic batching math from tensor materialization |
+| `TensorBatching.java` | Tensor-runtime facade; shared index/batch planning delegates to `GenericBatching` | Keep tensor-only facade; generic math is in `GenericBatching` |
 | `TensorDatasetSplits.java`, `ClassStratifiedTensorDatasetSplits.java`, `MultiLabelStratifiedTensorDatasetSplits.java` | Tensor-specific split/fold operations | Optional Aljabr/tensor integration |
 | `TensorDataLoaderRuntime.java`, `TensorDataLoaderConfig.java`, `TensorDataLoaderBuilderState.java` | Tensor loader runtime/configuration | Optional Aljabr/tensor integration |
 
@@ -77,6 +78,18 @@ Before consolidating or deleting legacy files, inventory every in-repository ref
 - Added `train.data.tensor.TensorBatch` and `PaddedTensorBatch` with adapters to the nested `DataLoader.Batch` and `DataLoader.PaddedBatch` records. Validation is deliberately delegated to the established nested contracts to avoid behavioral drift.
 - These types still compile in `:data:core:tafkir-learn-data` and still depend on Aljabr autograd. They do not yet provide a tensor-independent generic artifact or prove that the Aljabr dependency can be downgraded.
 - Tests have been added for conversion, collation, padding, and defensive length-array copies; CI must complete the Tafkir compile/test stages before these changes are considered verified.
+
+## Stage 1 implementation status (2026-12-10)
+
+Implemented on this branch:
+- Added `GenericBatching` for sampler-aware epoch indices, fixed-size batches, and batch counts, reusing the existing validated `DataLoaderBatchingRules`.
+- Changed `GenericDataLoaderRuntime` to depend on `GenericBatching`, not `TensorBatching`.
+- Changed `GenericDataLoaderBuilderSupport` to use `SamplerFactories` directly and `GenericSequenceLengths` for generic length extraction, removing calls to tensor-bearing `DataLoader` static helpers.
+- Kept `TensorBatching` as an internal tensor-runtime facade that delegates shared planning to `GenericBatching`.
+- Added focused tests for generic batching and generic sequence-length extraction.
+- Preserved the newly introduced `train.data.tensor` public migration seam (`TensorSample`, `TensorBatch`, `PaddedTensorBatch`, and `TensorDataLoaders`) from the current main branch; this work does not replace or duplicate those APIs.
+
+Validation limitation: Gradle tests and dependent-module compilation have not been run in this editing session. CI validation is required. The autograd API dependency remains unchanged because public `Dataset.Sample` and `DataLoader` tensor APIs still expose `GradTensor`.
 
 ## Validation requirements
 
