@@ -98,15 +98,15 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             int numSamples,
             boolean replacement,
             long seed) {
-        return sampler(DataLoader.weightedRandomSampler(sampleWeights, numSamples, replacement, seed));
+        return sampler(SamplerFactories.weightedRandom(sampleWeights, numSamples, replacement, seed));
     }
 
     public B lengthBucketBatchSampler(int[] lengths, long seed) {
-        return sampler(DataLoader.lengthBucketBatchSampler(lengths, batchSize, dropLast, seed));
+        return sampler(SamplerFactories.lengthBucket(lengths, batchSize, dropLast, seed));
     }
 
     public B lengthBucketBatchSampler(ToIntFunction<? super T> lengthExtractor, long seed) {
-        return lengthBucketBatchSampler(DataLoader.sequenceLengths(dataset, lengthExtractor), seed);
+        return lengthBucketBatchSampler(GenericSequenceLengths.lengths(dataset, lengthExtractor), seed);
     }
 
     public B lengthBucketBatchSampler(int[] lengths, int batchSize, long seed) {
@@ -128,7 +128,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean shuffleBatches,
             boolean shuffleWithinBuckets,
             long seed) {
-        return sampler(DataLoader.lengthBucketBatchSampler(
+        return sampler(SamplerFactories.lengthBucket(
                 lengths,
                 batchSize,
                 bucketSizeMultiplier,
@@ -145,7 +145,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean shuffleWithinBuckets,
             long seed) {
         return lengthBucketBatchSampler(
-                DataLoader.sequenceLengths(dataset, lengthExtractor),
+                GenericSequenceLengths.lengths(dataset, lengthExtractor),
                 bucketSizeMultiplier,
                 shuffleBatches,
                 shuffleWithinBuckets,
@@ -162,7 +162,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             long seed) {
         batchSize(batchSize);
         dropLast(dropLast);
-        return sampler(DataLoader.lengthBucketBatchSampler(
+        return sampler(SamplerFactories.lengthBucket(
                 lengths,
                 batchSize,
                 bucketSizeMultiplier,
@@ -181,7 +181,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean dropLast,
             long seed) {
         return lengthBucketBatchSampler(
-                DataLoader.sequenceLengths(dataset, lengthExtractor),
+                GenericSequenceLengths.lengths(dataset, lengthExtractor),
                 batchSize,
                 bucketSizeMultiplier,
                 shuffleBatches,
@@ -191,18 +191,18 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
     }
 
     public B tokenBudgetBatchSampler(int[] lengths, int maxTokens, long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(lengths, maxTokens, seed));
+        return batchSampler(SamplerFactories.tokenBudget(lengths, maxTokens, seed));
     }
 
     public B tokenBudgetBatchSampler(
             ToIntFunction<? super T> lengthExtractor,
             int maxTokens,
             long seed) {
-        return tokenBudgetBatchSampler(DataLoader.sequenceLengths(dataset, lengthExtractor), maxTokens, seed);
+        return tokenBudgetBatchSampler(GenericSequenceLengths.lengths(dataset, lengthExtractor), maxTokens, seed);
     }
 
     public B tokenBudgetBatchSampler(int[] lengths, int maxTokens, int maxExamples, long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(lengths, maxTokens, maxExamples, seed));
+        return batchSampler(SamplerFactories.tokenBudget(lengths, maxTokens, maxExamples, seed));
     }
 
     public B tokenBudgetBatchSampler(
@@ -211,7 +211,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             int maxExamples,
             long seed) {
         return tokenBudgetBatchSampler(
-                DataLoader.sequenceLengths(dataset, lengthExtractor),
+                GenericSequenceLengths.lengths(dataset, lengthExtractor),
                 maxTokens,
                 maxExamples,
                 seed);
@@ -224,7 +224,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean shuffleBatches,
             boolean shuffleWithinBatches,
             long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(
+        return batchSampler(SamplerFactories.tokenBudget(
                 lengths,
                 maxTokens,
                 maxExamples,
@@ -241,7 +241,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean shuffleWithinBatches,
             long seed) {
         return tokenBudgetBatchSampler(
-                DataLoader.sequenceLengths(dataset, lengthExtractor),
+                GenericSequenceLengths.lengths(dataset, lengthExtractor),
                 maxTokens,
                 maxExamples,
                 shuffleBatches,
@@ -250,23 +250,23 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
     }
 
     public B sequentialSampler() {
-        return sampler(DataLoader.sequentialSampler());
+        return sampler(SamplerFactories.sequential());
     }
 
     public B randomSampler(long seed) {
-        return sampler(DataLoader.randomSampler(seed));
+        return sampler(SamplerFactories.random(seed));
     }
 
     public B randomSampler(int numSamples, boolean replacement, long seed) {
-        return sampler(DataLoader.randomSampler(numSamples, replacement, seed));
+        return sampler(SamplerFactories.random(numSamples, replacement, seed));
     }
 
     public B subsetSampler(int... indices) {
-        return sampler(DataLoader.subsetSampler(indices));
+        return sampler(SamplerFactories.subset(indices));
     }
 
     public B distributedSampler(int numReplicas, int rank) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank));
+        return sampler(SamplerFactories.distributed(numReplicas, rank));
     }
 
     public B distributedSampler(
@@ -275,7 +275,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean shuffle,
             boolean dropLast,
             long seed) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank, shuffle, dropLast, seed));
+        return sampler(SamplerFactories.distributed(numReplicas, rank, shuffle, dropLast, seed));
     }
 
     public B distributedSampler(
@@ -285,7 +285,7 @@ abstract class GenericDataLoaderBuilderSupport<T, B extends GenericDataLoaderBui
             boolean dropLast,
             long seed,
             long epoch) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank, shuffle, dropLast, seed, epoch));
+        return sampler(SamplerFactories.distributed(numReplicas, rank, shuffle, dropLast, seed, epoch));
     }
 
     protected abstract B self();
