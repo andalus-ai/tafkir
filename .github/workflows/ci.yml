@@ -87,9 +87,9 @@ jobs:
         working-directory: tafkir
         run: ./gradlew build
 
-      - name: Run XOR training test
+      - name: Run Aljabr distillation integration tests
         working-directory: tafkir
-        run: ./gradlew :extensions:aljabr:tafkir-trainer-aljabr:test --tests "XORTrainingTest"
+        run: ./gradlew :extensions:aljabr:tafkir-ml-aljabr:test
 
       - name: Run JBang hello_tafkir
         working-directory: tafkir
