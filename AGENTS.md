@@ -120,6 +120,15 @@ These are entry points over shared APIs, not separate training implementations. 
 - New tensor-specific code should prefer `train.data.tensor.TensorSample`, `TensorBatch`, `PaddedTensorBatch`, and `TensorDataLoaders`. For tensor-backed dataset creation and basic label/weight helpers, prefer `train.data.tensor.TensorDatasets`. The nested `Dataset.Sample`, `DataLoader.Batch`, and `DataLoader.PaddedBatch` contracts remain compatibility APIs; do not remove or change them as part of this incremental extraction.
 - The current `:data:core:tafkir-train-data` settings entry is conditional; the corresponding `data/core/tafkir-train-data` directory is not present in the audited main tree. Do not treat it as an existing module.
 
+## Distillation trainer integration
+
+- The generic distillation contracts and Aljabr logits objective are not, by themselves, an end-to-end training implementation.
+- Before wiring distillation into the canonical trainer, resolve the concrete `GradTensor` (legacy trainer) versus Aljabr `Tensor` (distillation extension) boundary through supported public APIs. Do not cast, unwrap internal storage, duplicate autograd, or add the optional Aljabr extension as a dependency of the generic trainer.
+- Add a typed batch-step/objective seam at `TrainerBatchRuntime`; keep the existing `TrainingLossFunction(predictions, targets)` as the default compatibility path. The new seam must return a scalar loss and a student output suitable for existing metrics, while accepting distinct inputs, optional supervised targets, and teacher outputs.
+- Reuse the existing canonical lifecycle: zero-grad, finite checks, loss validation/scaling, backward, gradient accumulation, optimizer step, validation/no-grad, metrics, throughput, failure handling, checkpointing, and scheduling. Do not create a parallel trainer.
+- Make ownership explicit for teacher/student outputs and loss tensors on success and failure paths. Test teacher gradient isolation, student gradient propagation, cleanup on exceptions, and validation behavior before exposing a public high-level API.
+- Capability status remains partial until the Aljabr objective is executed through the canonical trainer in an end-to-end test and a runnable Java example.
+
 ## Reinforcement learning
 
 - Treat reinforcement learning as a first-class Tafkir training workflow. Tafkir owns environment interaction contracts, policies, action selection metadata, transitions, rollout/replay orchestration, returns/advantages, algorithm implementations, evaluation, and training lifecycle. Aljabr owns tensor math, autograd, neural-network execution, and optimizer primitives. AQLI may execute/deploy a trained policy but is not required by the RL training core.
