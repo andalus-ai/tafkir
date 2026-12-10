@@ -109,3 +109,15 @@ Validation limitation: Gradle tests and dependent-module compilation have not be
 - No change to Aljabr tensor/autograd semantics.
 - No claim of JDK 28 build support based only on the toolchain target.
 - No removal of the current autograd dependency before the public API and consumer migration are proven.
+
+
+## Stage 2 implementation status (2026-12-10)
+
+Implemented on the Stage 2 branch:
+
+- TensorBatch now validates its tensor references and compatible batch dimensions directly through the shared DataLoaderTensorBatchValidationRules; constructing the new contract no longer instantiates the legacy DataLoader.Batch.
+- PaddedTensorBatch now validates tensor references, length copies, padded dimensions, masks, and aligned batch dimensions directly through the same shared rules; constructing it no longer instantiates the legacy DataLoader.PaddedBatch.
+- The explicit from(...) and toLegacyBatch() methods remain as compatibility adapters. They are the only remaining direct DataLoader references in these two records.
+- Added tests for standalone validation, incompatible batch dimensions, padded length validation, and defensive copies.
+
+This is a contract-consolidation step, not yet the optional-artifact extraction. Both records still use GradTensor and the validation rules remain in the current artifact. TensorDataLoaders, tensor datasets, collators, and the large legacy DataLoader tensor surface still need extraction and consumer migration. The generic artifact must continue exporting autograd until compile-time consumer fixtures prove that the public API no longer exposes it.

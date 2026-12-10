@@ -110,4 +110,35 @@ class TensorSampleTest {
         assertEquals(2, padded.batch().inputs().shape()[0]);
     }
 
+
+    @Test
+    void tensorBatchValidatesWithoutConstructingLegacyBatch() {
+        var inputs = GradTensor.of(new float[] {1f, 2f}, 2);
+        var labels = GradTensor.of(new float[] {0f, 1f}, 2);
+
+        var batch = new tech.kayys.tafkir.train.data.tensor.TensorBatch(inputs, labels);
+
+        assertEquals(2, batch.inputs().shape()[0]);
+        assertThrows(IllegalArgumentException.class,
+                () -> new tech.kayys.tafkir.train.data.tensor.TensorBatch(
+                        inputs, GradTensor.of(new float[] {0f}, 1)));
+    }
+
+    @Test
+    void paddedTensorBatchValidatesAndCopiesItsOwnContract() {
+        var inputs = GradTensor.of(new float[] {1f, 2f, 3f, 0f}, 2, 2);
+        var labels = GradTensor.of(new float[] {0f, 1f, 1f, -100f}, 2, 2);
+        var inputMask = GradTensor.of(new float[] {1f, 1f, 1f, 0f}, 2, 2);
+        var labelMask = GradTensor.of(new float[] {1f, 1f, 1f, 0f}, 2, 2);
+
+        var batch = new tech.kayys.tafkir.train.data.tensor.PaddedTensorBatch(
+                inputs, labels, inputMask, labelMask, new int[] {2, 1}, new int[] {2, 1});
+        int[] exposed = batch.inputLengths();
+        exposed[0] = 99;
+
+        assertArrayEquals(new int[] {2, 1}, batch.inputLengths());
+        assertThrows(IllegalArgumentException.class,
+                () -> new tech.kayys.tafkir.train.data.tensor.PaddedTensorBatch(
+                        inputs, labels, inputMask, labelMask, new int[] {3, 1}, new int[] {2, 1}));
+    }
 }
