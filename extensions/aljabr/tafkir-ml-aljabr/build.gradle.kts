@@ -7,11 +7,14 @@ group = "tech.kayys.tafkir"
 version = "0.3.0-SNAPSHOT"
 
 dependencies {
-    implementation("tech.kayys.aljabr:aljabr-tensor:0.1.0-SNAPSHOT")
-    implementation("tech.kayys.aljabr:aljabr-core:0.1.0-SNAPSHOT")
-    implementation("tech.kayys.aljabr:aljabr-backend-cpu:0.1.0-SNAPSHOT")
-    implementation(project(":autograd"))
-    implementation("tech.kayys.aljabr:aljabr-nn:0.1.0-SNAPSHOT")
+    // Public integration contracts: tensor values and Tafkir's generic trainer API.
+    api("tech.kayys.aljabr:aljabr-tensor:0.1.0-SNAPSHOT")
+    api(project(":training:api:tafkir-trainer-api"))
+
+    // Tests use the CPU provider explicitly; consumers choose their own backend.
+    testImplementation("tech.kayys.aljabr:aljabr-backend-cpu:0.1.0-SNAPSHOT")
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 java {
@@ -23,6 +26,10 @@ java {
 tasks.withType<JavaCompile> {
     options.compilerArgs.add("--enable-preview")
     options.compilerArgs.add("--add-modules=jdk.incubator.vector")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
 }
 
 publishing {
