@@ -90,7 +90,6 @@ public final class AljabrLogitsDistillationObjective
             try {
                 Tensor teacherProbabilities = teacherLogProbabilities.exp();
                 try {
-                try {
                     Tensor logDifference = teacherLogProbabilities.sub(studentLogProbabilities);
                     try {
                         Tensor weightedDifference = teacherProbabilities.mul(logDifference);
@@ -115,8 +114,8 @@ public final class AljabrLogitsDistillationObjective
                 } finally {
                     teacherProbabilities.release();
                 }
-                } finally {
-                    teacherLogProbabilities.release();
+            } finally {
+                teacherLogProbabilities.release();
                 }
             } finally {
                 studentLogProbabilities.release();
