@@ -74,4 +74,40 @@ class TensorSampleTest {
         assertArrayEquals(new float[] {0f, 1f}, batch.labels().data(), 1e-6f);
         assertEquals(2, batch.inputs().shape()[0]);
     }
+    @Test
+    void tensorPackageBatchContractsAdaptToLegacyBatchTypes() {
+        var samples = List.of(
+                new TensorSample(GradTensor.of(new float[] {1f, 2f}, 2), GradTensor.of(new float[] {0f}, 1)),
+                new TensorSample(GradTensor.of(new float[] {3f, 4f}, 2), GradTensor.of(new float[] {1f}, 1)));
+
+        var batch = tech.kayys.tafkir.train.data.tensor.TensorDataLoaders
+                .tensorBatchCollate().apply(samples);
+        DataLoader.Batch legacy = batch.toLegacyBatch();
+
+        assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, batch.inputs().data(), 1e-6f);
+        assertArrayEquals(new float[] {0f, 1f}, legacy.labels().data(), 1e-6f);
+        assertEquals(2, batch.inputs().shape()[0]);
+    }
+
+    @Test
+    void paddedTensorBatchUsesExistingPaddingValidationAndDefensiveLengths() {
+        var samples = List.of(
+                new Dataset.Sample(
+                        GradTensor.of(new float[] {1f, 2f}, 2),
+                        GradTensor.of(new float[] {0f, 1f}, 2)),
+                new Dataset.Sample(
+                        GradTensor.of(new float[] {3f}, 1),
+                        GradTensor.of(new float[] {1f}, 1)));
+
+        var padded = tech.kayys.tafkir.train.data.tensor.TensorDataLoaders
+                .paddedBatchCollate(0f, -100f).apply(samples);
+        int[] lengths = padded.inputLengths();
+        lengths[0] = 99;
+
+        assertArrayEquals(new int[] {2, 1}, padded.inputLengths());
+        assertArrayEquals(new float[] {1f, 2f, 3f, 0f}, padded.inputs().data(), 1e-6f);
+        assertArrayEquals(new float[] {0f, 1f, 1f, -100f}, padded.labels().data(), 1e-6f);
+        assertEquals(2, padded.batch().inputs().shape()[0]);
+    }
+
 }
