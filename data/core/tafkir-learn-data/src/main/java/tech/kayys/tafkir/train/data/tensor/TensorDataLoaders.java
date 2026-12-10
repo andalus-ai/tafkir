@@ -54,4 +54,19 @@ public final class TensorDataLoaders {
     public static Function<List<TensorSample>, DataLoader.Batch> batchCollate() {
         return DataLoader.tensorSampleBatchCollate();
     }
+
+    /**
+     * Collate dedicated tensor samples into the tensor-package batch contract.
+     * The legacy DataLoader.Batch type remains available to existing callers.
+     */
+    public static Function<List<TensorSample>, TensorBatch> tensorBatchCollate() {
+        return samples -> TensorBatch.from(DataLoader.tensorSampleBatchCollate().apply(samples));
+    }
+
+    /** Collate legacy supervised samples into a padded tensor batch. */
+    public static Function<List<tech.kayys.tafkir.train.data.Dataset.Sample>, PaddedTensorBatch>
+            paddedBatchCollate(float inputPadValue, float labelPadValue) {
+        return samples -> PaddedTensorBatch.from(
+                DataLoader.paddedSampleBatchCollate(inputPadValue, labelPadValue).apply(samples));
+    }
 }
