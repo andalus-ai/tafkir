@@ -24,9 +24,7 @@ public final class AljabrTeacherExecutor<I> implements TeacherExecutor<I, Tensor
     @Override
     public Tensor infer(I inputs) {
         try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
-            Tensor output = Objects.requireNonNull(forward.apply(inputs), "teacher output must not be null");
-            output.setRequiresGrad(false);
-            return output;
+            return Objects.requireNonNull(forward.apply(inputs), "teacher output must not be null");
         }
     }
 }
