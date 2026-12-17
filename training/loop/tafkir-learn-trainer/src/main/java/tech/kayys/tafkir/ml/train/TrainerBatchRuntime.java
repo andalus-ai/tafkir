@@ -76,7 +76,7 @@ final class TrainerBatchRuntime {
             GradTensor lossTensor = profiler.time(
                     TrainerRuntimeProfiler.Phase.TRAIN_LOSS,
                     () -> Objects.requireNonNull(
-                            lossFunction.compute(prediction, batch.labels()),
+                            lossFunction.compute(prediction, batch.labels(), batch.inputs()),
                             "loss function returned null"));
             double loss = profiler.time(
                     TrainerRuntimeProfiler.Phase.TRAIN_VALIDATE_LOSS,
@@ -131,7 +131,7 @@ final class TrainerBatchRuntime {
                 GradTensor lossTensor = profiler.time(
                         TrainerRuntimeProfiler.Phase.VALIDATION_LOSS,
                         () -> Objects.requireNonNull(
-                                lossFunction.compute(prediction, batch.labels()),
+                                lossFunction.compute(prediction, batch.labels(), batch.inputs()),
                                 "loss function returned null"));
                 double loss = profiler.time(
                         TrainerRuntimeProfiler.Phase.VALIDATION_VALIDATE_LOSS,
