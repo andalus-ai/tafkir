@@ -37,6 +37,31 @@ class TrainerBatchRuntimeTest {
     }
 
     @Test
+    void trainingObjectiveReceivesOriginalBatchInputs() {
+        ScaleModel model = new ScaleModel(2f);
+        java.util.concurrent.atomic.AtomicReference<Float> observedInput =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        TrainingLossFunction lossFunction = new TrainingLossFunction() {
+            @Override
+            public GradTensor compute(GradTensor predictions, GradTensor targets) {
+                return predictions.sum();
+            }
+
+            @Override
+            public GradTensor compute(GradTensor predictions, GradTensor targets, GradTensor inputs) {
+                observedInput.set(inputs.data()[0]);
+                return predictions.sum();
+            }
+        };
+        TrainerBatchRuntime runtime = batchRuntime(
+                model, List.of(), List.of(), new TrainerThroughputStats(), null, lossFunction);
+
+        runtime.train(batch(3f, 0f), true);
+
+        assertEquals(3f, observedInput.get(), 1e-6f);
+    }
+
+    @Test
     void validationBatchRunsWithoutBackpropagating() {
         ScaleModel model = new ScaleModel(2f);
         CountingMetric validationMetric = new CountingMetric("validation_updates");
