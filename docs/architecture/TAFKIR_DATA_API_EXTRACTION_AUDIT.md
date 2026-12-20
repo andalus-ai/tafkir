@@ -184,3 +184,16 @@ Added `GenericSamplerContractsTest` to pin the behavioral contracts before chang
 - Token-budget and maximum-example constraints, including the documented single-example over-budget case, plus index conservation and dataset-size validation.
 
 These are focused contract tests, not a complete statistical-quality test suite. They do not establish uniformity or class-balance quality over repeated trials. The implementation remains in its current artifact and the Aljabr dependency remains unchanged.
+
+
+## Stage 3 implementation status (2026-12-20)
+
+Implemented on the Stage 3 branch:
+
+- Added a tensor-package `TensorCollation` implementation for dedicated `TensorSample` batches and variable-length padded batches.
+- Changed `TensorDataLoaders.tensorBatchCollate()` to construct `TensorBatch` directly instead of converting through the legacy `DataLoader.Batch` collator.
+- Added `TensorDataLoaders.tensorPaddedBatchCollate(...)` to produce `PaddedTensorBatch` directly from `TensorSample` values.
+- Kept `TensorDataLoaders.batchCollate()` and the existing `DataLoader` collators unchanged as compatibility entry points.
+- Added focused tests for direct tensor collation, padded values/masks/lengths, empty batches, and incompatible trailing dimensions.
+
+This extracts the new tensor-package collation path but does not yet move tensor loader runtime, builders, datasets, or the old public `DataLoader` surface into a separate Gradle artifact. `GradTensor` remains required by the current artifact. Do not downgrade/remove the autograd `api` dependency until generic-only and tensor-enabled compile fixtures exist and pass.
