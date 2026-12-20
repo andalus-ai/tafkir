@@ -172,3 +172,15 @@ Do not duplicate or rewrite these algorithms. In the next extraction slice:
 5. Keep `:data:core:tafkir-learn-data` exporting autograd while `Dataset.Sample` and `DataLoader` public tensor members remain in its API.
 
 **Conclusion:** sampler algorithms are a good early extraction candidate, but the safe first change is a generic sampler contract/implementation unit with compatibility facades—not a broad move of `Dataset`, `DataLoader`, or the entire data module. This audit does not claim an artifact split or test verification.
+
+
+## Generic sampler contract tests (2026-12-20)
+
+Added `GenericSamplerContractsTest` to pin the behavioral contracts before changing implementation ownership. It covers:
+
+- Seed determinism and no-replacement uniqueness for `RandomSampler`, plus bounded indices and repeatability with replacement.
+- Distributed shard sizes, padded coverage, drop-last conservation, and deterministic epoch-specific reshuffling.
+- Length-bucket index conservation, dataset-size validation, and drop-last alignment.
+- Token-budget and maximum-example constraints, including the documented single-example over-budget case, plus index conservation and dataset-size validation.
+
+These are focused contract tests, not a complete statistical-quality test suite. They do not establish uniformity or class-balance quality over repeated trials. The implementation remains in its current artifact and the Aljabr dependency remains unchanged.
