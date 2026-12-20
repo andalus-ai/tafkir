@@ -220,3 +220,8 @@ The detailed capability map, ownership, current maturity, and staged implementat
 #### Tensor data diagnostics facade
 
 `tech.kayys.tafkir.train.data.tensor.TensorDataDiagnostics` provides the preferred tensor-training entry point for classification and multi-label distribution reports, distribution drift, and padding efficiency. It delegates to the existing `DataLoader`/diagnostics implementation and retains the existing report types. This is an API organization seam, not a separate artifact or an algorithm rewrite.
+
+
+#### Standalone generic sampling artifact
+
+The tensor-independent sampler contracts and primitive-array implementations are now published from `:data:core:tafkir-learn-sampling` (directory `data/core/tafkir-learn-sampling`). It owns `IndexSampler`, `BatchSampler`, sequential/random/subset/distributed/weighted samplers, length-bucket and token-budget samplers, and token-budget diagnostics. The public package and FQCNs remain `tech.kayys.tafkir.train.data`, so existing source imports remain stable. The artifact has no Aljabr or autograd dependency. `:data:core:tafkir-learn-data` exports it through Gradle `api` and retains dataset-aware factories, generic datasets/loaders, and all tensor-facing APIs. Its existing Aljabr/autograd API dependency is intentionally unchanged. This is a partial artifact extraction, not yet a tensor-independent generic data module.
