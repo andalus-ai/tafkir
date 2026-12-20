@@ -135,7 +135,7 @@ Ownership:
 - **AQLI** may serve a teacher for remote inference when explicitly integrated, but serving transport and production inference policy remain outside the core distillation module.
 
 Module direction:
-- Add a focused `training/loop/tafkir-train-distillation` module after validating the existing model, loss, and trainer extension points. It should depend on Tafkir training contracts and Aljabr public APIs, not AQLI internals.
+- Keep backend-neutral distillation contracts in the existing `training/api/tafkir-trainer-api` module and backend-specific tensor objectives in the existing optional `extensions/aljabr/tafkir-ml-aljabr` module. Do not introduce a parallel `tafkir-train-distillation` module unless a distinct responsibility emerges that cannot live cleanly in these existing boundaries. The current `DistillationStep` is a single-batch forward/objective primitive, not a trainer or epoch loop.
 - Keep the first implementation logits-based. Do not create empty feature/attention/multimodal modules before their output contracts and gradient semantics are established.
 - Keep feature, attention, embedding/relational, sequence-level, and multimodal objectives as composable future objective families. Use adapters/projections when teacher and student representations differ; do not assume equal architectures or hidden dimensions.
 - Support teacher execution modes as explicit strategies: frozen in-process model, externally supplied teacher executor, and precomputed teacher outputs. Offline caching must include teacher identity/version, tokenizer or preprocessing identity, dataset provenance, output schema, and cache format version.
