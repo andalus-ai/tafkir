@@ -53,6 +53,7 @@ includeLegacyAlias("compiler:tafkir-compiler", "compiler/tafkir-compiler")
 includeLegacyAlias("compiler:tafkir-neural-compiler", "compiler/tafkir-neural-compiler")
 
 includeLegacyAlias("data:core:tafkir-data", "data/core/tafkir-data")
+includeLegacyAlias("data:core:tafkir-learn-sampling", "data/core/tafkir-learn-sampling")
 includeLegacyAlias("data:core:tafkir-learn-data", "data/core/tafkir-learn-data")
 includeLegacyAlias("data:core:tafkir-train-data", "data/core/tafkir-train-data")
 
