@@ -159,6 +159,9 @@ These are entry points over shared APIs, not separate training implementations. 
 - Treat index-based and primitive-array samplers as generic data infrastructure, not Aljabr/tensor functionality.
 - Keep `IndexSampler`, `BatchSampler`, and sampling algorithms free of `GradTensor`, `Dataset.Sample`, and tensor batch types.
 - Keep dataset-aware sequence-length overloads as adapters until the generic `Dataset` contract is tensor-free.
-- Do not move `Dataset`, `DataLoader`, or sampler classes wholesale. Preserve current public FQCNs and delegate from compatibility facades if a dedicated generic sampling artifact is introduced.
+- Keep `Dataset` and `DataLoader` in `tafkir-learn-data`; tensor-independent sampler contracts and primitive-array implementations now live in `:data:core:tafkir-learn-sampling` while preserving their public FQCNs. Dataset-aware factory overloads remain in `tafkir-learn-data`.
 - Keep the Aljabr autograd dependency as `api` until all public API leakage—including `Dataset.Sample` and `DataLoader` tensor members—is removed through an explicit compatibility migration.
 - Validate sampler parity for deterministic seeds, epoch variation, replacement semantics, distributed shard conservation, length-bucket alignment, and token-budget limits.
+
+
+- The standalone sampling artifact must remain Java-only and must not depend on Aljabr, autograd, `Dataset`, or `DataLoader`. New tensor-independent samplers belong there; dataset-aware adapters and tensor-specific sampling facades stay in `tafkir-learn-data` until the generic dataset contract is extracted.
