@@ -32,7 +32,8 @@ A module is not considered unused solely because it is absent from the README; s
 | training/optim/tafkir-learn-optim | The module contains learning-rate schedulers alongside fusion, gradient checkpointing, quantization, pruning and distillation helpers; it is not a cohesive optimizer-only artifact | Keep Tafkir-owned training schedules and adaptation workflows; move optimizer algorithms and reusable tensor kernels to Aljabr, and split unrelated capabilities into cohesive modules only where real consumers justify it |
 | models/nn-core/tafkir-learn-nn | Legacy learn naming and Aljabr autograd dependency; README separately lists tafkir-nn | Compare public types and consumers; establish one canonical training/model API and deprecate duplicate facade |
 | ml/core/tafkir-ml-core | Contains TafkirTensor/TafkirBackend wrappers over Aljabr plus separate estimator, metrics and model-selection utilities | Do not remove the whole module as a facade. Move or deprecate only the tensor/backend wrappers after consumers migrate to Aljabr; assess estimator/metrics/selection APIs independently for real Tafkir ownership |
-| data/core/tafkir-data and data/core/tafkir-learn-data | The learn-data module contains both generic Dataset/DataLoader APIs and tensor-specific collators/samples; its Dataset API currently imports GradTensor, and the artifact exposes the autograd module transitively | Consolidate around one canonical generic data API, then move tensor-backed types behind an optional Aljabr integration. Preserve current APIs with adapters/deprecation until source and downstream consumers migrate |
+| data/core/tafkir-data | The artifact is not a generic data core: `MNISTDataset` and `ImageAugmentation` both expose legacy `TafkirTensor` from `tafkir-ml-core`; its build also targets JDK 21 while the newer learn-data artifact targets JDK 25 | Treat it as a legacy tensor-backed dataset/augmentation surface. Migrate its two public classes and consumers to the canonical training-data tensor integration, then retire the artifact; do not merge it wholesale into the generic API |
+| data/core/tafkir-learn-data | The module has generic dataset views/samplers alongside tensor-specific loader contracts. `Dataset.Sample` imports `GradTensor`, and `DataLoader` plus tests expose/use tensor batches and legacy `Dataset.Sample`; the GradTensor dependency is therefore not isolated to one unused type | Keep the artifact intact for now. First define a genuinely generic API boundary, move tensor loader/batch/sample APIs behind an explicit optional integration, migrate tests and consumers, then change dependency scopes. Do not simply change `api` to `implementation` or remove `Dataset.Sample` in this pass |
 | inference/quantization/tafkir-quantizer-* | Quantizers are placed under an inference path, and AWQ depends on GPTQ | Reclassify by responsibility: Aljabr reusable algorithm/kernel, Tafkir training workflow, AQLI deployment policy. Remove artificial algorithm-to-algorithm coupling |
 | Gradle compatibility aliases | Multiple project paths map to the same physical directory, including legacy ml, training and quantizer aliases | Migrate dependencies and scripts to canonical paths, then remove aliases |
 | Root build configuration | JDK 25 toolchain, preview/Vector API/native-access flags applied broadly; publishing metadata contains historical repository coordinates | Centralize and scope build requirements; correct publication metadata after validating release compatibility |
@@ -60,6 +61,17 @@ Prefer existing cohesive directories. Do not create one Gradle project per algor
 - [ ] Extract GGUF/Safetensors IO currently colocated under the autograd artifact into a cohesive serialization/model-format boundary after package and downstream usage analysis.
 - [ ] Extract tensor-specific dataset contracts from the generic data API and make Aljabr integration optional.
 
+## Phase B audit — data boundary (2026-12-20)
+
+The initial source inspection shows that a dependency-only edit would be unsafe:
+
+- `tafkir-data` currently contains only the MNIST loader and image augmentation utility; both expose `TafkirTensor`, so this is a legacy tensor-backed utility artifact, not a generic dataset foundation.
+- `tafkir-learn-data` has a generic-looking `Dataset<T>` API, but it still declares the deprecated `Dataset.Sample(GradTensor, GradTensor)` compatibility record. `DataLoader` also exposes tensor-backed batches/loaders, and existing tests construct `Dataset.Sample` directly.
+- `TensorSample` is already in a tensor-named package, but that package placement alone does not make the enclosing artifact optional: the generic-facing `Dataset` and `DataLoader` surfaces still expose autograd types.
+- The existing README describes inference/memory-contiguous tensor loading, which conflicts with Tafkir's training-only ownership and should be corrected as part of the public API migration.
+
+Decision: do not remove `tafkir-data`, delete `Dataset.Sample`, or downgrade the `tafkir-learn-data` autograd dependency until source, tests, Gradle consumers, and downstream projects have migrated. The next implementation slice should extract a generic dataset/sampler/batching artifact and a separate Aljabr tensor integration, then move legacy MNIST/image utilities onto that integration. Keep this as one cohesive module split rather than adding per-feature projects.
+
 The code change is source-level compatible for callers passing `TafkirTensor` because it implements Aljabr `Tensor`. It changes the compiled method descriptors, so published binary compatibility must be considered before release. No Gradle build or tests have been run in this remote editing session; CI validation is required before merge.
 
 ## Safe consolidation sequence
@@ -71,6 +83,7 @@ The code change is source-level compatible for callers passing `TafkirTensor` be
 
 ### Phase B — Remove dependency duplication
 - Replace legacy project dependency paths with canonical project paths.
+- Split the data API at the type boundary: generic datasets/samplers/batching must have no Aljabr or autograd types in public signatures; tensor batches, `Dataset.Sample` compatibility, and `TafkirTensor`-backed utilities belong in the optional tensor integration.
 - Remove duplicate Gradle aliases only after all internal references and CI scripts have migrated.
 - Reduce the Aljabr bridge to optional adapters.
 - Make generic data APIs independent of Aljabr; move tensor-only public contracts behind an optional integration.
