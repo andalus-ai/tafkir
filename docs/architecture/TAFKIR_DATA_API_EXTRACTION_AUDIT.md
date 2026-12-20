@@ -123,3 +123,10 @@ Implemented on the Stage 2 branch:
 - Added tests for standalone validation, incompatible batch dimensions, padded length validation, and defensive copies.
 
 This is a contract-consolidation step, not yet the optional-artifact extraction. Both records still use GradTensor and the validation rules remain in the current artifact. TensorDataLoaders, tensor datasets, collators, and the large legacy DataLoader tensor surface still need extraction and consumer migration. The generic artifact must continue exporting autograd until compile-time consumer fixtures prove that the public API no longer exposes it.
+
+
+## Tensor sequence sampling facade
+
+Added `train.data.tensor.TensorSequenceSampling` as a focused entry point for tensor-oriented sequence length extraction, length-bucket sampling, and token-budget batching. The facade delegates to `DataLoader`'s existing public methods, so algorithm behavior and validation remain single-sourced and legacy callers are unaffected. Tests cover index conservation, token/example budget constraints, dataset-based length extraction, and invalid inputs.
+
+This does not complete extraction: the facade still resides in `tafkir-learn-data`, and its tensor sample/length APIs still require the Aljabr autograd API. `DataLoader` retains its original public methods for compatibility. A future artifact split still requires a separate consumer inventory and moving tensor-facing contracts, result types, and implementation behind an optional integration module.
