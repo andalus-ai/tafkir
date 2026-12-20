@@ -22,6 +22,11 @@ public final class TensorDataDiagnostics {
     }
 
     public static DataLoader.ClassificationDistributionReport classification(
+            DataLoader.TensorDataLoader loader) {
+        return DataLoader.classificationDistribution(Objects.requireNonNull(loader, "loader"));
+    }
+
+    public static DataLoader.ClassificationDistributionReport classification(
             Iterable<DataLoader.Batch> batches, int numClasses) {
         return DataLoader.classificationDistribution(Objects.requireNonNull(batches, "batches"), numClasses);
     }
