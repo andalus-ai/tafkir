@@ -172,3 +172,16 @@ Do not duplicate or rewrite these algorithms. In the next extraction slice:
 5. Keep `:data:core:tafkir-learn-data` exporting autograd while `Dataset.Sample` and `DataLoader` public tensor members remain in its API.
 
 **Conclusion:** sampler algorithms are a good early extraction candidate, but the safe first change is a generic sampler contract/implementation unit with compatibility facades—not a broad move of `Dataset`, `DataLoader`, or the entire data module. This audit does not claim an artifact split or test verification.
+
+
+## Stage 3 implementation status (2026-12-20)
+
+Implemented on the Stage 3 branch:
+
+- Added a tensor-package `TensorCollation` implementation for dedicated `TensorSample` batches and variable-length padded batches.
+- Changed `TensorDataLoaders.tensorBatchCollate()` to construct `TensorBatch` directly instead of converting through the legacy `DataLoader.Batch` collator.
+- Added `TensorDataLoaders.tensorPaddedBatchCollate(...)` to produce `PaddedTensorBatch` directly from `TensorSample` values.
+- Kept `TensorDataLoaders.batchCollate()` and the existing `DataLoader` collators unchanged as compatibility entry points.
+- Added focused tests for direct tensor collation, padded values/masks/lengths, empty batches, and incompatible trailing dimensions.
+
+This extracts the new tensor-package collation path but does not yet move tensor loader runtime, builders, datasets, or the old public `DataLoader` surface into a separate Gradle artifact. `GradTensor` remains required by the current artifact. Do not downgrade/remove the autograd `api` dependency until generic-only and tensor-enabled compile fixtures exist and pass.
