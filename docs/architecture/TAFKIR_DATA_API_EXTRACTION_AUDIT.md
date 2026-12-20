@@ -136,3 +136,39 @@ This does not complete extraction: the facade still resides in `tafkir-learn-dat
 Added `train.data.tensor.TensorDataDiagnostics` for classification and multi-label distribution diagnostics, distribution drift comparisons, and padding-efficiency reporting. The facade delegates to existing `DataLoader` methods and preserves the established report types. Focused tests cover empty input and null handling. Existing methods remain available for compatibility.
 
 The tensor diagnostics still consume `DataLoader.Batch`/`PaddedBatch` and Aljabr-backed tensor data. They therefore remain in `tafkir-learn-data`; no claim is made that generic data APIs are now free of Aljabr dependencies.
+
+
+## Sampler contract audit (2026-12-20)
+
+The sampler implementation has a useful tensor-free seam, but the current artifact/package still mixes generic contracts with dataset-aware convenience factories.
+
+### Tensor-independent sampler contracts and algorithms
+
+The following public contracts and implementations operate on dataset indices, primitive arrays, and Java collections; they do not require `GradTensor`:
+
+- `IndexSampler` and `BatchSampler`.
+- `SequentialSampler`, `RandomSampler`, `SubsetSampler`, and `DistributedSampler`.
+- `WeightedRandomSampler`, `LengthBucketBatchSampler`, and `TokenBudgetBatchSampler`.
+- `ClassBalancedBatchSampler`, `StratifiedBatchSampler`, and `MultiLabelBalancedBatchSampler`.
+
+The algorithms are not inherently tensor-specific. They should be reusable by generic data loading, supervised training, fine-tuning, and future RL/offline dataset pipelines without introducing Aljabr types.
+
+### Remaining coupling at the convenience boundary
+
+- `SamplerFactories` includes overloads that accept `Dataset<?>` and extract sequence lengths. Those overloads inherit the current `Dataset` contract's Aljabr exposure through the deprecated nested `Dataset.Sample` record.
+- The primitive-array overloads in `SamplerFactories` are tensor-independent.
+- `SequenceLengthSupport` should remain generic over item type and `ToIntFunction`; its dependency on the current `Dataset` type is the only reason it cannot yet move with a truly independent generic dataset contract.
+- `DataLoaderCounts` delegates to package-internal count validation rules and has no tensor semantics. It is a small shared utility, not a reason to couple sampler algorithms to Aljabr.
+- `TokenBudgetBatchSampler.report(...) ` returns `TokenBudgetBatchReport`, which is a generic report over sequence lengths and batch indices, not a tensor result.
+
+### Extraction decision
+
+Do not duplicate or rewrite these algorithms. In the next extraction slice:
+
+1. Extract or expose the primitive-array/index-based sampler contracts and implementations as a cohesive generic sampling unit.
+2. Keep dataset-based convenience overloads as thin adapters at the current data API boundary until a tensor-free generic dataset contract exists.
+3. Preserve current public FQCNs and compatibility through delegating facades if an artifact/package move is required.
+4. Add parity tests for deterministic seeds, epoch behavior, replacement vs. no-replacement, shard size conservation, batch-size alignment, and token-budget constraints before changing implementation ownership.
+5. Keep `:data:core:tafkir-learn-data` exporting autograd while `Dataset.Sample` and `DataLoader` public tensor members remain in its API.
+
+**Conclusion:** sampler algorithms are a good early extraction candidate, but the safe first change is a generic sampler contract/implementation unit with compatibility facades—not a broad move of `Dataset`, `DataLoader`, or the entire data module. This audit does not claim an artifact split or test verification.
