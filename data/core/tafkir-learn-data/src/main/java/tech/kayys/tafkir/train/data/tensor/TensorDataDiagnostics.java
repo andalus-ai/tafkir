@@ -18,7 +18,7 @@ public final class TensorDataDiagnostics {
 
     public static DataLoader.ClassificationDistributionReport classification(
             DataLoader.TensorDataLoader loader, int numClasses) {
-        return DataLoader.classificationDistribution(Objects.requireNonNull(loader, "loader"));
+        return DataLoader.classificationDistribution(Objects.requireNonNull(loader, "loader"), numClasses);
     }
 
     public static DataLoader.ClassificationDistributionReport classification(
@@ -32,8 +32,23 @@ public final class TensorDataDiagnostics {
     }
 
     public static DataLoader.ClassificationDistributionReport binary(
+            DataLoader.TensorDataLoader loader) {
+        return DataLoader.binaryDistribution(Objects.requireNonNull(loader, "loader"));
+    }
+
+    public static DataLoader.ClassificationDistributionReport binary(
             Iterable<DataLoader.Batch> batches) {
         return DataLoader.binaryDistribution(Objects.requireNonNull(batches, "batches"));
+    }
+
+    public static DataLoader.MultiLabelDistributionReport multiLabel(
+            DataLoader.TensorDataLoader loader, int labelCount) {
+        return DataLoader.multiLabelDistribution(Objects.requireNonNull(loader, "loader"), labelCount);
+    }
+
+    public static DataLoader.MultiLabelDistributionReport multiLabel(
+            DataLoader.TensorDataLoader loader) {
+        return DataLoader.multiLabelDistribution(Objects.requireNonNull(loader, "loader"));
     }
 
     public static DataLoader.MultiLabelDistributionReport multiLabel(
