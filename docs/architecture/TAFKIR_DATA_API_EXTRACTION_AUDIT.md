@@ -184,3 +184,10 @@ Added `GenericSamplerContractsTest` to pin the behavioral contracts before chang
 - Token-budget and maximum-example constraints, including the documented single-example over-budget case, plus index conservation and dataset-size validation.
 
 These are focused contract tests, not a complete statistical-quality test suite. They do not establish uniformity or class-balance quality over repeated trials. The implementation remains in its current artifact and the Aljabr dependency remains unchanged.
+
+
+## Standalone sampler artifact extraction (2026-12-20)
+
+Moved the tensor-independent sampling contracts and implementations into `:data:core:tafkir-learn-sampling` while preserving the existing `tech.kayys.tafkir.train.data` package/FQCNs. The extracted set is `IndexSampler`, `BatchSampler`, `SequentialSampler`, `RandomSampler`, `SubsetSampler`, `DistributedSampler`, `WeightedRandomSampler`, `LengthBucketBatchSampler`, `TokenBudgetBatchSampler`, and `TokenBudgetBatchReport`. The new module uses only the JDK and owns its dataset-size validation helper; it does not depend on `Dataset`, `DataLoader`, Aljabr, or autograd.
+
+The existing `:data:core:tafkir-learn-data` module exports the new artifact with Gradle `api`, allowing its existing consumers and dataset-aware factory methods to keep working without import changes. Tensor-dependent dataset and loader APIs remain in `tafkir-learn-data`, and its `api(project(":ml:tafkir-ml-autograd"))` dependency remains required. Existing generic sampler contract tests are retained in learn-data as integration coverage; a small standalone test suite was added to the new artifact. No runtime behavior or public FQCN was intentionally changed. CI/build verification is still required before treating the extraction as complete.
