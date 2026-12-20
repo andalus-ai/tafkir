@@ -152,3 +152,13 @@ These are entry points over shared APIs, not separate training implementations. 
 - These APIs remain in `tafkir-learn-data` and retain the current Aljabr/autograd dependency. A package-level facade is not evidence of an independent tensor integration artifact.
 
 - Use `tech.kayys.tafkir.train.data.tensor.TensorDataDiagnostics` for new tensor-training classification, multi-label, distribution-drift, and padding-efficiency diagnostics. It delegates to canonical `DataLoader` diagnostics; preserve the existing methods and report types for compatibility.
+
+
+### Sampler extraction boundary
+
+- Treat index-based and primitive-array samplers as generic data infrastructure, not Aljabr/tensor functionality.
+- Keep `IndexSampler`, `BatchSampler`, and sampling algorithms free of `GradTensor`, `Dataset.Sample`, and tensor batch types.
+- Keep dataset-aware sequence-length overloads as adapters until the generic `Dataset` contract is tensor-free.
+- Do not move `Dataset`, `DataLoader`, or sampler classes wholesale. Preserve current public FQCNs and delegate from compatibility facades if a dedicated generic sampling artifact is introduced.
+- Keep the Aljabr autograd dependency as `api` until all public API leakage—including `Dataset.Sample` and `DataLoader` tensor members—is removed through an explicit compatibility migration.
+- Validate sampler parity for deterministic seeds, epoch variation, replacement semantics, distributed shard conservation, length-bucket alignment, and token-budget limits.
