@@ -150,3 +150,5 @@ These are entry points over shared APIs, not separate training implementations. 
 - New tensor-training code should use `tech.kayys.tafkir.train.data.tensor.TensorSequenceSampling` for sequence-length extraction, length-bucket sampling, and token-budget batching.
 - The facade delegates to the canonical `DataLoader` implementation; do not duplicate sampling algorithms or remove compatibility methods from `DataLoader` in this migration step.
 - These APIs remain in `tafkir-learn-data` and retain the current Aljabr/autograd dependency. A package-level facade is not evidence of an independent tensor integration artifact.
+
+- Use `tech.kayys.tafkir.train.data.tensor.TensorDataDiagnostics` for new tensor-training classification, multi-label, distribution-drift, and padding-efficiency diagnostics. It delegates to canonical `DataLoader` diagnostics; preserve the existing methods and report types for compatibility.
