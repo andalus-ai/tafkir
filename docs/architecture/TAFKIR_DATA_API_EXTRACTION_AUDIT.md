@@ -130,3 +130,9 @@ This is a contract-consolidation step, not yet the optional-artifact extraction.
 Added `train.data.tensor.TensorSequenceSampling` as a focused entry point for tensor-oriented sequence length extraction, length-bucket sampling, and token-budget batching. The facade delegates to `DataLoader`'s existing public methods, so algorithm behavior and validation remain single-sourced and legacy callers are unaffected. Tests cover index conservation, token/example budget constraints, dataset-based length extraction, and invalid inputs.
 
 This does not complete extraction: the facade still resides in `tafkir-learn-data`, and its tensor sample/length APIs still require the Aljabr autograd API. `DataLoader` retains its original public methods for compatibility. A future artifact split still requires a separate consumer inventory and moving tensor-facing contracts, result types, and implementation behind an optional integration module.
+
+## Tensor data diagnostics facade
+
+Added `train.data.tensor.TensorDataDiagnostics` for classification and multi-label distribution diagnostics, distribution drift comparisons, and padding-efficiency reporting. The facade delegates to existing `DataLoader` methods and preserves the established report types. Focused tests cover empty input and null handling. Existing methods remain available for compatibility.
+
+The tensor diagnostics still consume `DataLoader.Batch`/`PaddedBatch` and Aljabr-backed tensor data. They therefore remain in `tafkir-learn-data`; no claim is made that generic data APIs are now free of Aljabr dependencies.
