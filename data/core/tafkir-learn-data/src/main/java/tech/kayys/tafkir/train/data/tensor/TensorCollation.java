@@ -2,7 +2,6 @@ package tech.kayys.tafkir.train.data.tensor;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 import tech.kayys.tafkir.ml.autograd.GradTensor;
 
 /**
