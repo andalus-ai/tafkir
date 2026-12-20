@@ -123,6 +123,7 @@ These are entry points over shared APIs, not separate training implementations. 
 
 ## Distillation trainer integration
 
+- For the Aljabr logits path, use `AljabrDistillation.logits(teacherForward, studentForward, config)` to compose the no-recording teacher adapter and trainable student forward into a reusable `DistillationStep`. This is a single-batch convenience factory only; it does not own backward, optimizer updates, checkpointing, scheduling, or epoch lifecycle. The caller owns and releases the output/loss tensors. The teacher forward function remains responsible for evaluation mode, and teacher parameters must stay outside the student optimizer.
 - The generic distillation contracts and Aljabr logits objective are not, by themselves, an end-to-end training implementation.
 - Before wiring distillation into the canonical trainer, resolve the concrete `GradTensor` (legacy trainer) versus Aljabr `Tensor` (distillation extension) boundary through supported public APIs. Do not cast, unwrap internal storage, duplicate autograd, or add the optional Aljabr extension as a dependency of the generic trainer.
 - Add a typed batch-step/objective seam at `TrainerBatchRuntime`; keep the existing `TrainingLossFunction(predictions, targets)` as the default compatibility path. The new seam must return a scalar loss and a student output suitable for existing metrics, while accepting distinct inputs, optional supervised targets, and teacher outputs.
