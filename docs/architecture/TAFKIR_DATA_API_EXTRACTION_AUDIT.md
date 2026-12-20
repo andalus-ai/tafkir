@@ -193,7 +193,7 @@ Implemented on the Stage 3 branch:
 - Added a tensor-package `TensorCollation` implementation for dedicated `TensorSample` batches and variable-length padded batches.
 - Changed `TensorDataLoaders.tensorBatchCollate()` to construct `TensorBatch` directly instead of converting through the legacy `DataLoader.Batch` collator.
 - Added `TensorDataLoaders.tensorPaddedBatchCollate(...)` to produce `PaddedTensorBatch` directly from `TensorSample` values.
-- Kept `TensorDataLoaders.batchCollate()` and the existing `DataLoader` collators unchanged as compatibility entry points.
+- Kept `TensorDataLoaders.batchCollate()` and the existing `DataLoader` collators as compatibility entry points; the legacy sample/padded/pair collators now delegate to the tensor-package implementation instead of retaining a second stack/pad implementation.
 - Added focused tests for direct tensor collation, padded values/masks/lengths, empty batches, and incompatible trailing dimensions.
 
 This extracts the new tensor-package collation path but does not yet move tensor loader runtime, builders, datasets, or the old public `DataLoader` surface into a separate Gradle artifact. `GradTensor` remains required by the current artifact. Do not downgrade/remove the autograd `api` dependency until generic-only and tensor-enabled compile fixtures exist and pass.
