@@ -216,3 +216,7 @@ The detailed capability map, ownership, current maturity, and staged implementat
 #### Sequence-aware tensor sampling facade
 
 `tech.kayys.tafkir.train.data.tensor.TensorSequenceSampling` is the preferred entry point for tensor-training sequence-length extraction, length bucketing, and token-budget batching. It delegates to the existing canonical sampler and sequence-length implementations, preserving deterministic seeds, validation, and legacy `DataLoader` APIs. This is a package/API migration seam only; it does not yet isolate the tensor API into a separate Gradle artifact or remove the autograd dependency.
+
+#### Tensor data diagnostics facade
+
+`tech.kayys.tafkir.train.data.tensor.TensorDataDiagnostics` provides the preferred tensor-training entry point for classification and multi-label distribution reports, distribution drift, and padding efficiency. It delegates to the existing `DataLoader`/diagnostics implementation and retains the existing report types. This is an API organization seam, not a separate artifact or an algorithm rewrite.
