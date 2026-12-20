@@ -86,39 +86,40 @@ public final class AljabrLogitsDistillationObjective
         Tensor studentScaled = studentLogits.div(temperature);
         try {
             Tensor teacherLogProbabilities = teacherScaled.logSoftmax(-1);
-            Tensor studentLogProbabilities = studentScaled.logSoftmax(-1);
             try {
-                Tensor teacherProbabilities = teacherLogProbabilities.exp();
+                Tensor studentLogProbabilities = studentScaled.logSoftmax(-1);
                 try {
-                    Tensor logDifference = teacherLogProbabilities.sub(studentLogProbabilities);
+                    Tensor teacherProbabilities = teacherLogProbabilities.exp();
                     try {
-                        Tensor weightedDifference = teacherProbabilities.mul(logDifference);
+                        Tensor logDifference = teacherLogProbabilities.sub(studentLogProbabilities);
                         try {
-                            Tensor summed = weightedDifference.sum();
+                            Tensor weightedDifference = teacherProbabilities.mul(logDifference);
                             try {
-                                Tensor batchMean = summed.div((float) studentLogits.shape().dim(0));
+                                Tensor summed = weightedDifference.sum();
                                 try {
-                                    return batchMean.mul(temperature * temperature);
+                                    Tensor batchMean = summed.div((float) studentLogits.shape().dim(0));
+                                    try {
+                                        return batchMean.mul(temperature * temperature);
+                                    } finally {
+                                        batchMean.release();
+                                    }
                                 } finally {
-                                    batchMean.release();
+                                    summed.release();
                                 }
                             } finally {
-                                summed.release();
+                                weightedDifference.release();
                             }
                         } finally {
-                            weightedDifference.release();
+                            logDifference.release();
                         }
                     } finally {
-                        logDifference.release();
+                        teacherProbabilities.release();
                     }
                 } finally {
-                    teacherProbabilities.release();
+                    studentLogProbabilities.release();
                 }
             } finally {
                 teacherLogProbabilities.release();
-                }
-            } finally {
-                studentLogProbabilities.release();
             }
         } finally {
             studentScaled.release();
