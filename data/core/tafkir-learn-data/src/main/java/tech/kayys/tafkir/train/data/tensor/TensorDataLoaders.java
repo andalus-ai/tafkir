@@ -60,7 +60,17 @@ public final class TensorDataLoaders {
      * The legacy DataLoader.Batch type remains available to existing callers.
      */
     public static Function<List<TensorSample>, TensorBatch> tensorBatchCollate() {
-        return samples -> TensorBatch.from(DataLoader.tensorSampleBatchCollate().apply(samples));
+        return TensorCollation::collate;
+    }
+
+    /**
+     * Collate variable-length tensor samples into a padded tensor-package batch.
+     * Padding is applied along each sample's first dimension.
+     */
+    public static Function<List<TensorSample>, PaddedTensorBatch> tensorPaddedBatchCollate(
+            float inputPadValue,
+            float labelPadValue) {
+        return samples -> TensorCollation.collatePadded(samples, inputPadValue, labelPadValue);
     }
 
     /** Collate legacy supervised samples into a padded tensor batch. */
