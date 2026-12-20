@@ -143,3 +143,10 @@ These are entry points over shared APIs, not separate training implementations. 
 - Implement algorithms incrementally. Start with an end-to-end on-policy reference (PPO, after rollout/return/GAE contracts) and a small discrete-action baseline (REINFORCE or DQN); do not add empty algorithm modules or claim algorithm support from API types alone.
 - Keep language-model/agent reinforcement learning (PPO/GRPO/RLOO, preference optimization, reward modeling, KL/reference-policy handling, grouped generations) as an adapter/workflow over token/sequence-level contracts. Do not force token generation into the classic scalar-action environment API.
 - Capability status for the current step: partial foundation API only. No rollout store, replay buffer, return/GAE calculator, algorithm, optimizer integration, environment adapter, or complete RL trainer is claimed yet.
+
+
+### Tensor sequence sampling migration seam
+
+- New tensor-training code should use `tech.kayys.tafkir.train.data.tensor.TensorSequenceSampling` for sequence-length extraction, length-bucket sampling, and token-budget batching.
+- The facade delegates to the canonical `DataLoader` implementation; do not duplicate sampling algorithms or remove compatibility methods from `DataLoader` in this migration step.
+- These APIs remain in `tafkir-learn-data` and retain the current Aljabr/autograd dependency. A package-level facade is not evidence of an independent tensor integration artifact.
