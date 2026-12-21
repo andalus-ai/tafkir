@@ -10,7 +10,7 @@ The duplicate foundation is larger than one NN module and one optimizer artifact
 
 ### Legacy neural API
 
-The `:models:nn-core:tafkir-learn-nn` project is exposed through several historical Gradle aliases, notably `:ml:tafkir-ml-nn` and `:training:tafkir-learn-nn`. The module itself declares `:ml:tafkir-ml-autograd` as an API dependency because its public model/parameter signatures expose `GradTensor`.
+The `:models:nn-core:tafkir-learn-nn` project is exposed through several historical Gradle aliases, notably `:ml:tafkir-ml-nn` and `:training:tafkir-learn-nn`. The module itself declares `:ml:tafkir-ml-autograd` as an API dependency because its public model/parameter signatures expose `GradTensor`. However, a complete recursive Git tree inspection of the current Tafkir `main` branch found no production `GradTensor.java` (or other production declaration); the only path containing that type name is `GradTensorAutogradTest.java`. The autograd module's checked-in production sources include `TafkirAutograd` and other helpers, but no `GradTensor` implementation. A recursive inspection of Aljabr `main` likewise found no `GradTensor` declaration; its canonical public type is `tech.kayys.aljabr.core.tensor.Tensor`. Therefore the `api` dependency correction makes the declared dependency visible but does not establish a valid source for the referenced type.
 
 Direct Gradle consumers confirmed by their checked-in build files:
 
@@ -52,7 +52,7 @@ The Aljabr optimizer SPI accepts named `Parameter` and `Tensor` gradient maps. I
 
 ## Migration order
 
-1. **Resolve the type/classpath issue first.** The checked-in Tafkir autograd source does not declare `GradTensor`; the actual CI compile classpath must establish whether it is supplied by a stale external artifact or whether the source tree is incomplete. Do not proceed with source migration based on guesses.
+1. **Resolve the type/source integrity issue first.** The checked-in Tafkir production tree has no `GradTensor` declaration, and neither does Aljabr `main`; only a Tafkir test file references its implementation. The latest Tafkir CI run for the dependency visibility correction is still queued, so its compile result is not yet known. If CI resolves the type, identify the exact artifact and version from the resolved compile classpath before relying on it; treat a stale local or published artifact as compatibility debt, not as the canonical source. If CI fails, the legacy NN/autograd surface is not buildable from the checked-in sources as declared. Do not add a speculative wrapper or continue a leaf-layer migration until this is settled.
 2. **Choose one model API.** Migrate a small leaf layer and a single representative consumer to Aljabr `Tensor`/`core.nn`; add a compile fixture and forward/gradient parity tests.
 3. **Migrate model families incrementally.** Audio, multimodal, RNN, CNN, vision, NLP, trainer, and examples are explicit consumers and must be handled before retiring the old NN artifact.
 4. **Choose one optimizer API.** Migrate the trainer's optimizer integration to Aljabr's named-parameter/gradient contract, including state serialization, gradient clearing, clipping/scaling, and scheduler sequencing.
@@ -63,5 +63,5 @@ The Aljabr optimizer SPI accepts named `Parameter` and `Tensor` gradient maps. I
 
 - This audit is based on repository tree and selected Gradle build-file inspection; it is not a complete source import/reference scan or downstream repository scan.
 - No Gradle build or tests were run during this audit.
-- CI must verify the actual origin of `GradTensor` and build all direct consumer projects before any destructive migration.
+- CI must verify the actual origin of `GradTensor` (if it resolves at all) and build all direct consumer projects before any destructive migration. Capture `dependencyInsight`/compile classpath evidence for `:models:nn-core:tafkir-learn-nn`; a dependency declaration alone is insufficient.
 - Add independent compile fixtures for the Aljabr NN and optimizer contracts before removing legacy APIs.
