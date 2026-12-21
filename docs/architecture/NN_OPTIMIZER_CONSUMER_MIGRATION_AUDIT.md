@@ -1,0 +1,67 @@
+# NN and Optimizer Consumer Migration Audit
+
+Status: Source/build-file inventory; migration not yet complete  
+Base: `main` at the time this audit branch was created  
+Scope: Tafkir's legacy `tafkir-learn-nn` and `tafkir-learn-optim` surfaces
+
+## Findings
+
+The duplicate foundation is larger than one NN module and one optimizer artifact.
+
+### Legacy neural API
+
+The `:models:nn-core:tafkir-learn-nn` project is exposed through several historical Gradle aliases, notably `:ml:tafkir-ml-nn` and `:training:tafkir-learn-nn`. The module itself declares `:ml:tafkir-ml-autograd` as an API dependency because its public model/parameter signatures expose `GradTensor`.
+
+Direct Gradle consumers confirmed by their checked-in build files:
+
+| Consumer project | Declared dependency | Why it matters |
+|---|---|---|
+| `:models:nn-audio:tafkir-nn-audio` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | Audio model/layer code compiles against legacy NN/autograd |
+| `:models:nn-multimodal:tafkir-nn-multimodal` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | Multimodal model/layer code compiles against legacy NN/autograd |
+| `:models:nn-rnn:tafkir-nn-rnn` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | Recurrent model/layer code compiles against legacy NN/autograd |
+| `:models:nn-vision:tafkir-nn-cnn` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | CNN model/layer code compiles against legacy NN/autograd |
+| `:models:nn-vision:tafkir-nn-vision` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-cnn`, `:ml:tafkir-ml-autograd` | Vision code compiles against the legacy NN stack |
+| `:nlp:core:tafkir-nlp` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | NLP model code compiles against legacy NN/autograd |
+| `:training:loop:tafkir-learn-trainer` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` (both API) | Canonical legacy trainer exports the NN/autograd API transitively |
+| `:ecosystem:examples:tafkir-train-examples` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | Public examples are still taught against the old stack |
+| `:training:optim:tafkir-learn-optim` | `:ml:tafkir-ml-nn`, `:ml:tafkir-ml-autograd` | Legacy optimizer algorithms are coupled to legacy parameters |
+
+The source tree also contains a separate `:models:nn-core:tafkir-nn` project and legacy aliases pointing to the same physical `tafkir-learn-nn` directory. The settings file must be treated as a compatibility map, not evidence that these are independent implementations.
+
+### Optimizer duplication
+
+The `:models:nn-core:tafkir-learn-nn` source tree contains an `optimize` package with Adam, AdamW, Adadelta, Adagrad, Lion, NAdam, RAdam, RMSprop, and SGD implementations, plus gradient scaling/clipping and SAM/Lookahead helpers.
+
+The separate `:training:optim:tafkir-learn-optim` artifact contains another set of training optimizer-adjacent classes, but also schedulers, quantization, pruning, graph fusion, gradient checkpointing, and distillation. Its current direct Gradle consumers include:
+
+| Consumer project | Declared dependency | Migration note |
+|---|---|---|
+| `:training:loop:tafkir-learn-trainer` | `:ml:tafkir-ml-optimize` (API) | Trainer currently exports the old optimizer artifact through a legacy alias |
+| `:ecosystem:examples:tafkir-train-examples` | `:ml:tafkir-ml-optimize` | Examples need migration before old algorithms can be retired |
+
+The alias `:ml:tafkir-ml-optimize` maps to `:training:optim:tafkir-learn-optim`. Confirm all references in source, tests, scripts, published POMs, and downstream repositories before removing it.
+
+### Aljabr replacement surface
+
+Aljabr already exposes:
+- `tech.kayys.aljabr.core.nn.NNModule`, `Parameter`, and `Linear` using `Tensor`.
+- Module composition, parameter traversal, train/eval mode, device movement, and state ownership.
+- `tech.kayys.aljabr.optim.Optimizer` and tensor-based optimizer implementations, including AdamW, SGD, Adagrad, Adadelta, Lion, Nadam, RAdam, and RMSProp.
+
+The Aljabr optimizer SPI accepts named `Parameter` and `Tensor` gradient maps. Its semantics are not source-compatible with Tafkir's legacy `Optimizer.step()` and raw-float-array mutation model. A migration adapter must not conceal this difference or duplicate optimizer state ownership.
+
+## Migration order
+
+1. **Resolve the type/classpath issue first.** The checked-in Tafkir autograd source does not declare `GradTensor`; the actual CI compile classpath must establish whether it is supplied by a stale external artifact or whether the source tree is incomplete. Do not proceed with source migration based on guesses.
+2. **Choose one model API.** Migrate a small leaf layer and a single representative consumer to Aljabr `Tensor`/`core.nn`; add a compile fixture and forward/gradient parity tests.
+3. **Migrate model families incrementally.** Audio, multimodal, RNN, CNN, vision, NLP, trainer, and examples are explicit consumers and must be handled before retiring the old NN artifact.
+4. **Choose one optimizer API.** Migrate the trainer's optimizer integration to Aljabr's named-parameter/gradient contract, including state serialization, gradient clearing, clipping/scaling, and scheduler sequencing.
+5. **Reclassify remaining training helpers.** Keep Tafkir-owned schedulers, QAT, pruning, checkpointing, and distillation workflows. Move only reusable tensor algorithms to Aljabr through Aljabr changes; do not preserve a catch-all optimizer artifact merely for package compatibility.
+6. **Remove aliases and duplicate source only after all internal and downstream consumers compile.** Published artifacts and external users require a deliberate compatibility window.
+
+## Validation still required
+
+- This audit is based on repository tree and selected Gradle build-file inspection; it is not a complete source import/reference scan or downstream repository scan.
+- No Gradle build or tests were run during this audit.
+- CI must verify the actual origin of `GradTensor` and build all direct consumer projects before any destructive migration.
+- Add independent compile fixtures for the Aljabr NN and optimizer contracts before removing legacy APIs.
