@@ -50,6 +50,24 @@ Aljabr already exposes:
 
 The Aljabr optimizer SPI accepts named `Parameter` and `Tensor` gradient maps. Its semantics are not source-compatible with Tafkir's legacy `Optimizer.step()` and raw-float-array mutation model. A migration adapter must not conceal this difference or duplicate optimizer state ownership.
 
+## Reproducing the type-resolution diagnosis
+
+The checked-in build configuration provides these facts:
+
+- `settings.gradle.kts` includes a sibling Aljabr checkout as a composite build when found.
+- The Tafkir CI workflow checks out Aljabr into a sibling `aljabr/` directory before building Tafkir, so that composite-build path is active in that workflow.
+- `:runtime:autograd:tafkir-ml-autograd` declares `tech.kayys.aljabr:aljabr-tensor:0.1.0-SNAPSHOT` as an API dependency.
+- `:models:nn-core:tafkir-learn-nn` exposes the autograd module as an API dependency, but neither module contains a production `GradTensor` declaration in the inspected source trees.
+
+The next CI diagnosis must capture the resolved classpath rather than infer it from declarations. From the Tafkir checkout, run:
+
+```bash
+./gradlew :models:nn-core:tafkir-learn-nn:dependencies --configuration compileClasspath
+./gradlew :models:nn-core:tafkir-learn-nn:compileJava --info
+```
+
+If `compileJava` succeeds, inspect every resolved compile-classpath JAR for `tech/kayys/tafkir/ml/autograd/GradTensor.class` and record the owning artifact and version. If it fails with unresolved `GradTensor`, preserve that compiler output as the source-integrity failure. Do not infer that the sibling composite build supplied the missing Tafkir package: composite inclusion only explains Aljabr project substitution, not a Tafkir class absent from both source trees.
+
 ## Migration order
 
 1. **Resolve the type/source integrity issue first.** The checked-in Tafkir production tree has no `GradTensor` declaration, and neither does Aljabr `main`; only a Tafkir test file references its implementation. The latest Tafkir CI run for the dependency visibility correction is still queued, so its compile result is not yet known. If CI resolves the type, identify the exact artifact and version from the resolved compile classpath before relying on it; treat a stale local or published artifact as compatibility debt, not as the canonical source. If CI fails, the legacy NN/autograd surface is not buildable from the checked-in sources as declared. Do not add a speculative wrapper or continue a leaf-layer migration until this is settled.
