@@ -10,7 +10,7 @@ public final class SequentialSampler implements IndexSampler {
 
     @Override
     public List<Integer> sample(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         List<Integer> indices = new ArrayList<>(datasetSize);
         for (int i = 0; i < datasetSize; i++) {
             indices.add(i);
@@ -20,7 +20,7 @@ public final class SequentialSampler implements IndexSampler {
 
     @Override
     public int sampleCount(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         return datasetSize;
     }
 }

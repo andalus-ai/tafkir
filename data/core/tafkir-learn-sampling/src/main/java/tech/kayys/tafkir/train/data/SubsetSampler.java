@@ -42,7 +42,7 @@ public final class SubsetSampler implements IndexSampler {
     }
 
     private void requireValidFor(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         for (int index : indices) {
             if (index >= datasetSize) {
                 throw new IllegalArgumentException(

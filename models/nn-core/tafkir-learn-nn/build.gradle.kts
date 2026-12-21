@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":ml:tafkir-ml-autograd"))
+    api(project(":ml:tafkir-ml-autograd"))
     implementation(group = "com.google.code.gson", name = "gson", version = "2.11.0")
     implementation("org.slf4j:slf4j-api:2.0.13")
     testImplementation(group = "org.junit.jupiter", name = "junit-jupiter", version = "5.10.2")

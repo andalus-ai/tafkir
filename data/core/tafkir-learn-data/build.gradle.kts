@@ -18,6 +18,7 @@ repositories {
 }
 
 dependencies {
+    api(project(":data:core:tafkir-learn-sampling"))
     // GradTensor is currently exposed by public Dataset.Sample and DataLoader tensor APIs.
     // Keep this as api until those tensor contracts move to a dedicated integration artifact.
     api(project(":ml:tafkir-ml-autograd"))

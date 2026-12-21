@@ -2,7 +2,7 @@
 
 Status: Active consolidation baseline
 Repository: andalus-ai/tafkir
-Branch: refactor/tafkir-module-consolidation
+Branch: refactor/tafkir-dependency-boundaries
 
 ## Objective
 Reduce Tafkir to a coherent training and adaptation framework. Remove duplicate computation foundations, overlapping public APIs, stale Gradle aliases, and modules that have no independent consumer value. Preserve compatibility deliberately rather than keeping duplicate implementations indefinitely.
@@ -28,11 +28,11 @@ A module is not considered unused solely because it is absent from the README; s
 
 | Current surface | Evidence / risk | Target decision |
 |---|---|---|
-| runtime/autograd/tafkir-ml-autograd | Depends on Aljabr tensor but also exports a Tafkir ML-core dependency | Reduce to a narrow optional compatibility bridge; remove duplicated gradient semantics and unrelated ML-core dependency after consumer migration |
-| training/optim/tafkir-learn-optim | Has legacy dependencies on Tafkir autograd, NN and data aliases; advertises an optimizer suite | Replace algorithm implementations with Aljabr optimizer APIs; retain only training-specific scheduling/policy if real consumers require it |
-| models/nn-core/tafkir-learn-nn | Legacy learn naming and Aljabr autograd dependency; README separately lists tafkir-nn | Compare public types and consumers; establish one canonical training/model API and deprecate duplicate facade |
-| ml/core/tafkir-ml-core | Publicly re-exports Aljabr core, tensor and CPU backend artifacts | Inspect source; remove pass-through facade if it adds no Tafkir-owned training behavior |
-| data/core/tafkir-data and data/core/tafkir-learn-data | Both appear in project structure; former depends on Tafkir Aljabr integration, latter is documented canonical dataset API | Keep one generic data artifact; split optional tensor integration only after public API migration and consumer compile tests |
+| runtime/autograd/tafkir-ml-autograd | The public TafkirAutograd helper only delegates backward/zeroGrad to tensor methods; the same module also contains GGUF and Safetensors readers/writers, which are unrelated to autograd | The helper now accepts Aljabr Tensor directly and the module no longer depends on Tafkir ML-core. Follow up by extracting model-format IO into the serialization/model-format module after checking package consumers; retain only genuine autograd compatibility helpers here |
+| training/optim/tafkir-learn-optim | Tafkir `AdamW` and related optimizers operate directly on the legacy `Parameter`/`GradTensor` raw-float-array API; Aljabr already ships `plugins/ml/aljabr-optim` with tensor-based SGD, AdamW, Adagrad, Adadelta, Lion, Nadam, RAdam and RMSProp. The Tafkir module also mixes schedulers, fusion, checkpointing, quantization, pruning and distillation helpers | Migrate optimizer consumers to Aljabr optimizer APIs and remove duplicate optimizer algorithms after parity/consumer checks. Keep Tafkir-owned schedules and training workflows; classify the unrelated helpers separately instead of retaining them in an optimizer artifact |
+| models/nn-core/tafkir-learn-nn | Source audit confirms a second public `NNModule`, `Parameter`, and `Linear` stack using unresolved `GradTensor`; Aljabr already provides `core.nn.NNModule`, `Parameter`, `Linear`, backend-aware state/parameter registration, and explicit tensor ownership | Treat Tafkir NN layers and parameter wrappers as legacy compatibility surface. Inventory every Tafkir model consumer, migrate computation to Aljabr model APIs, then deprecate/remove duplicate layers; retain only genuinely training-specific model composition/orchestration |
+| ml/core/tafkir-ml-core | Contains TafkirTensor/TafkirBackend wrappers over Aljabr plus separate estimator, metrics and model-selection utilities | Do not remove the whole module as a facade. Move or deprecate only the tensor/backend wrappers after consumers migrate to Aljabr; assess estimator/metrics/selection APIs independently for real Tafkir ownership |
+| data/core/tafkir-data and data/core/tafkir-learn-data | The learn-data module contains both generic Dataset/DataLoader APIs and tensor-specific collators/samples; its Dataset API currently imports GradTensor, and the artifact exposes the autograd module transitively | Consolidate around one canonical generic data API, then move tensor-backed types behind an optional Aljabr integration. Preserve current APIs with adapters/deprecation until source and downstream consumers migrate |
 | inference/quantization/tafkir-quantizer-* | Quantizers are placed under an inference path, and AWQ depends on GPTQ | Reclassify by responsibility: Aljabr reusable algorithm/kernel, Tafkir training workflow, AQLI deployment policy. Remove artificial algorithm-to-algorithm coupling |
 | Gradle compatibility aliases | Multiple project paths map to the same physical directory, including legacy ml, training and quantizer aliases | Migrate dependencies and scripts to canonical paths, then remove aliases |
 | Root build configuration | JDK 25 toolchain, preview/Vector API/native-access flags applied broadly; publishing metadata contains historical repository coordinates | Centralize and scope build requirements; correct publication metadata after validating release compatibility |
@@ -51,6 +51,28 @@ Prefer existing cohesive directories. Do not create one Gradle project per algor
 - extensions/aljabr: narrow optional adapters, not a second implementation layer.
 - inference/quantization: do not retain as a blanket home for all quantization. Split ownership by training workflow vs compute algorithm vs serving policy.
 - ecosystem/*: optional developer tooling and integrations; none should be required by core training libraries.
+
+
+## Phase B progress — Aljabr dependency boundary
+
+- [x] Refactored `TafkirAutograd` to accept Aljabr's `Tensor` contract directly for backward, seeded backward, and zero-gradient operations.
+- [x] Removed the autograd artifact's direct dependency on `:ml:tafkir-ml-core`; it now depends on Aljabr tensor without requiring the Tafkir tensor wrapper.
+- [ ] Extract GGUF/Safetensors IO currently colocated under the autograd artifact into a cohesive serialization/model-format boundary after package and downstream usage analysis.
+- [ ] Extract tensor-specific dataset contracts from the generic data API and make Aljabr integration optional.
+- [ ] Migrate `tafkir-learn-nn` model computation and `tafkir-learn-optim` algorithms to Aljabr `core.nn` and `aljabr-optim`; keep compatibility facades only for a bounded migration window.
+
+### Phase B2 — Model and optimizer source-of-truth audit
+
+The repository comparison now confirms concrete overlap rather than only naming similarity:
+
+- Tafkir `tech.kayys.tafkir.ml.nn.NNModule` and `Parameter` expose `GradTensor` in forward, parameter, and state-dictionary APIs. The checked-in Tafkir autograd source tree does not declare `GradTensor`.
+- Aljabr `tech.kayys.aljabr.core.nn.NNModule` already provides module composition, parameter registration, train/eval mode, parameter traversal, device movement, and lifecycle-aware state ownership using `Tensor`.
+- Both repositories provide a `Linear` layer. Aljabr's implementation uses its `Tensor` and explicit `ComputeBackend`; Tafkir's implementation is bound to `GradTensor`.
+- Tafkir `AdamW` updates `float[]` values obtained from its legacy parameter API. Aljabr's `plugins/ml/aljabr-optim` already contains tensor-based optimizer implementations, including AdamW and SGD.
+
+This audit does not authorize immediate deletion: downstream models and training modules may still compile against Tafkir FQCNs. The next safe step is a complete internal consumer map and compile fixtures for the Aljabr replacements. Do not create a new Tafkir tensor wrapper or duplicate Aljabr optimizer algorithms to bridge the gap.
+
+The code change is source-level compatible for callers passing `TafkirTensor` because it implements Aljabr `Tensor`. It changes the compiled method descriptors, so published binary compatibility must be considered before release. No Gradle build or tests have been run in this remote editing session; CI validation is required before merge.
 
 ## Safe consolidation sequence
 

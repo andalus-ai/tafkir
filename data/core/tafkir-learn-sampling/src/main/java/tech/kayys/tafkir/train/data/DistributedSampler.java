@@ -47,7 +47,7 @@ public final class DistributedSampler implements IndexSampler {
 
     @Override
     public List<Integer> sample(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         int perReplica = sampleCount(datasetSize);
         int totalSize = perReplica * numReplicas;
         if (totalSize == 0) {
@@ -80,7 +80,7 @@ public final class DistributedSampler implements IndexSampler {
 
     @Override
     public int sampleCount(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         if (dropLast) {
             return datasetSize / numReplicas;
         }

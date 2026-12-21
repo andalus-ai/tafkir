@@ -35,6 +35,8 @@ These are entry points over shared APIs, not separate training implementations. 
 ## Architecture and implementation rules
 
 - Reuse Aljabr's stable public tensor, model, autograd, optimizer, operator, and backend contracts wherever they satisfy Tafkir's needs.
+- Do not implement foundational `NNModule`, `Parameter`, `Linear`, other reusable neural layers, or optimizer algorithms in Tafkir when Aljabr already supplies the corresponding public contract. The existing `tafkir-learn-nn` and `tafkir-learn-optim` surfaces are legacy migration targets: first map all internal/downstream consumers, validate Aljabr parity and compile fixtures, then provide bounded deprecated adapters or remove the duplicate implementation in a planned breaking release.
+- Treat the `GradTensor`-based Tafkir model/optimizer stack as unresolved legacy code: no `GradTensor` declaration is present in the checked-in Tafkir autograd source tree. Do not add wrappers/casts or make further features depend on it; resolve the actual compile classpath and migrate the canonical model/trainer boundary to Aljabr `Tensor` through supported APIs.
 - Keep training-specific orchestration and lifecycle in Tafkir; do not push it into Aljabr merely to share implementation.
 - Keep request-serving, online scheduling, inference sessions, streaming transport, and production deployment policy in AQLI.
 - Use typed, versioned contracts for datasets, training configuration, evaluation, checkpoints, and exported artifacts. Avoid permanent untyped parameter maps.
@@ -44,6 +46,7 @@ These are entry points over shared APIs, not separate training implementations. 
 - Back capability claims with correctness tests, runnable examples, documented data/model/backend constraints, and reproducible benchmarks where relevant.
 - Inspect actual Gradle modules and current implementations before creating or renaming module boundaries. Proposed architecture is a target, not evidence that a module exists.
 - Keep public APIs independently consumable and document JDK, dependency, device, and native-runtime requirements.
+- For every `java-library` module, declare dependencies that appear in public method signatures, super types, annotations, or exposed generic bounds with Gradle `api`, not `implementation`. Verify this with a downstream compile fixture; do not use `api` to mask a missing type declaration or unresolved compile classpath.
 
 ## Data foundation and API consolidation
 
@@ -66,6 +69,7 @@ These are entry points over shared APIs, not separate training implementations. 
 - Audit the canonical trainer and model-output contracts before adding a distillation trainer. Reuse existing training lifecycle, optimizer, checkpoint, metric, and failure-handling infrastructure; do not fork a second training runtime.
 - The backend-neutral API foundation now lives in `training/api/tafkir-trainer-api` (`DistillationBatch`, `DistillationOutputs`, `TeacherExecutor`, `StudentExecutor`, `DistillationObjective`, `DistillationStep`, and `LogitsDistillationConfig`). Keep this API tensor-independent; implement numerical objectives and autograd behavior in the Aljabr integration. The current step is forward/objective orchestration only, not a complete training loop.
 - `TrainingLossFunction` retains its two-argument functional method and now offers a backward-compatible `compute(predictions, targets, originalInputs)` overload. `TrainerBatchRuntime` calls the overload for both train and validation; existing two-argument lambdas continue to delegate unchanged. Use this hook when an objective needs original inputs for an auxiliary teacher pass, but do not mistake it for complete typed distillation integration: it does not bridge Aljabr `Tensor` to trainer `GradTensor`, carry structured teacher outputs in `DataLoader.Batch`, or invoke the generic `DistillationStep` lifecycle.
+- Before implementing a trainer adapter, verify the canonical autograd type on a clean checkout: `NNModule` and `TrainerBatchRuntime` currently reference `tech.kayys.tafkir.ml.autograd.GradTensor`, but no declaration exists in the checked-in `tafkir-ml-autograd` source tree; meanwhile `TafkirAutograd` and the module's declared Aljabr dependency use `tech.kayys.aljabr.core.tensor.Tensor`. Do not add a guessed wrapper, cast, or conversion. Resolve the compile classpath/CI evidence and plan the broader model/optimizer/serialization migration if Aljabr `Tensor` is the canonical type.
 - Do not pack teacher logits, supervised labels, and other meanings into an undocumented tensor convention. The next integration must define the typed batch/model-output bridge and connect its differentiable student loss to the canonical optimizer/checkpoint/scheduler/metrics lifecycle.
 - Implement logits distillation first. Validate teacher/student tensor dimensions, finite positive temperature, objective weights, reduction, masks/ignore indices, and temperature-squared KL scaling. Never silently normalize user-supplied objective weights.
 - The current Aljabr bridge is `extensions/aljabr/tafkir-ml-aljabr`. Keep its Aljabr tensor dependency and Tafkir trainer API dependency as public API dependencies, but do not make a concrete CPU backend a mandatory runtime dependency; backend providers should remain consumer-selected.
@@ -159,6 +163,13 @@ These are entry points over shared APIs, not separate training implementations. 
 - Treat index-based and primitive-array samplers as generic data infrastructure, not Aljabr/tensor functionality.
 - Keep `IndexSampler`, `BatchSampler`, and sampling algorithms free of `GradTensor`, `Dataset.Sample`, and tensor batch types.
 - Keep dataset-aware sequence-length overloads as adapters until the generic `Dataset` contract is tensor-free.
-- Do not move `Dataset`, `DataLoader`, or sampler classes wholesale. Preserve current public FQCNs and delegate from compatibility facades if a dedicated generic sampling artifact is introduced.
+- Keep `Dataset` and `DataLoader` in `tafkir-learn-data`; tensor-independent sampler contracts and primitive-array implementations now live in `:data:core:tafkir-learn-sampling` while preserving their public FQCNs. Dataset-aware factory overloads remain in `tafkir-learn-data`.
 - Keep the Aljabr autograd dependency as `api` until all public API leakage—including `Dataset.Sample` and `DataLoader` tensor members—is removed through an explicit compatibility migration.
 - Validate sampler parity for deterministic seeds, epoch variation, replacement semantics, distributed shard conservation, length-bucket alignment, and token-budget limits.
+
+
+- The standalone sampling artifact must remain Java-only and must not depend on Aljabr, autograd, `Dataset`, or `DataLoader`. New tensor-independent samplers belong there; dataset-aware adapters and tensor-specific sampling facades stay in `tafkir-learn-data` until the generic dataset contract is extracted.
+
+
+- Before changing or removing the legacy NN or optimizer artifacts, consult [docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). It identifies confirmed direct Gradle consumers and migration order. Treat it as a partial inventory until source imports, tests, scripts, published POMs, and downstream repositories are scanned.
+- `GradTensor` currently has no production declaration in the checked-in Tafkir tree or Aljabr `main`; its only Tafkir path is a test. Do not treat the `api` dependency edge as proof that this type exists. Before changing legacy NN signatures, capture the actual compile classpath/dependency origin; do not add a wrapper or migrate individual layers until the missing-type/source-integrity issue is resolved.

@@ -118,12 +118,18 @@ The generic `DataLoader<T>` currently shares one public class with tensor-specif
 5. Add a consumer compile test that depends only on the generic data artifact and another that opts into the tensor integration.
 6. Only then change the generic artifact dependency graph and consider a major-version removal of deprecated nested tensor APIs.
 
-### `models/` & `ml/` — Neural Layers & Architectures
-* `models/nn-core/tafkir-nn`: Foundational neural building blocks (`Sequential`, `Linear`, `Conv2d`, `Dropout`, `LayerNorm`, `Attention`).
-* `models/nn-vision/tafkir-nn-cnn`: Convolutional vision blocks and backbones.
-* `models/nn-rnn/tafkir-nn-rnn`: Recurrent structures (LSTM, GRU, RNN).
-* `models/nn-multimodal/tafkir-nn-multimodal`: Multi-modal projection and cross-attention blocks.
-* `ml/core/tafkir-ml-core`: Scikit-learn style estimators, metrics, and cross-validation utilities.
+### `models/` & `ml/` — Training Composition and Legacy Model APIs
+
+Aljabr is the source of truth for reusable neural computation: `Tensor`, autograd, `core.nn.NNModule`, `Parameter`, layers such as `Linear`, and optimizer algorithms. Tafkir must not grow a parallel implementation of those foundations.
+
+The current `models/nn-core/tafkir-learn-nn` artifact is a legacy compatibility surface, not a second canonical neural framework. Its `NNModule`, `Parameter`, and `Linear` APIs expose `tech.kayys.tafkir.ml.autograd.GradTensor`, while the checked-in Tafkir autograd module has no `GradTensor` declaration. Aljabr already provides equivalent module/parameter/layer contracts on `tech.kayys.aljabr.core.tensor.Tensor`, including explicit backend and ownership semantics.
+
+The repository also contains duplicate optimizer algorithms: Tafkir's `AdamW` and related classes mutate raw float arrays through the legacy parameter API, while Aljabr's `plugins/ml/aljabr-optim` already provides tensor-based optimizer implementations. Migrate consumers to Aljabr before retiring these Tafkir APIs; do not delete public types until internal and downstream consumers have been inventoried and compatibility/compile tests exist.
+
+Tafkir-owned model-area code should be limited to genuinely training-specific composition, training-time model adaptation, experiment/model orchestration, and adapters that add behavior Aljabr does not own. Keep estimator, evaluation, metrics, and model-selection utilities only where they have independent training-oriented value.
+
+- `models/nn-vision/tafkir-nn-cnn`, `models/nn-rnn/tafkir-nn-rnn`, and `models/nn-multimodal/tafkir-nn-multimodal`: audit each class for reusable computation already available in Aljabr; migrate or remove duplicated layers, retaining only training-specific orchestration/adapters.
+- `ml/core/tafkir-ml-core`: retain estimator, metrics, and cross-validation utilities only after separating them from duplicate tensor/backend wrappers.
 
 ### Knowledge distillation
 
@@ -135,7 +141,7 @@ Ownership:
 - **AQLI** may serve a teacher for remote inference when explicitly integrated, but serving transport and production inference policy remain outside the core distillation module.
 
 Module direction:
-- Add a focused `training/loop/tafkir-train-distillation` module after validating the existing model, loss, and trainer extension points. It should depend on Tafkir training contracts and Aljabr public APIs, not AQLI internals.
+- Keep backend-neutral distillation contracts in the existing `training/api/tafkir-trainer-api` module and backend-specific tensor objectives in the existing optional `extensions/aljabr/tafkir-ml-aljabr` module. Do not introduce a parallel `tafkir-train-distillation` module unless a distinct responsibility emerges that cannot live cleanly in these existing boundaries. The current `DistillationStep` is a single-batch forward/objective primitive, not a trainer or epoch loop.
 - Keep the first implementation logits-based. Do not create empty feature/attention/multimodal modules before their output contracts and gradient semantics are established.
 - Keep feature, attention, embedding/relational, sequence-level, and multimodal objectives as composable future objective families. Use adapters/projections when teacher and student representations differ; do not assume equal architectures or hidden dimensions.
 - Support teacher execution modes as explicit strategies: frozen in-process model, externally supplied teacher executor, and precomputed teacher outputs. Offline caching must include teacher identity/version, tokenizer or preprocessing identity, dataset provenance, output schema, and cache format version.
@@ -150,6 +156,7 @@ Initial logits objective contract:
 
 Trainer integration:
 - Reuse the existing canonical trainer and optimizer lifecycle where possible. A distillation trainer should not fork checkpointing, scheduling, metrics, gradient accumulation, or failure handling.
+- A source audit found an additional foundational inconsistency: `NNModule`, `TrainerBatchRuntime`, and trainer tests import/use `tech.kayys.tafkir.ml.autograd.GradTensor`, but the current `tafkir-ml-autograd` source tree contains no `GradTensor` declaration. Its `TafkirAutograd` helper instead accepts Aljabr `Tensor`, and the module build already exposes `aljabr-tensor`. GitHub's repository-wide code search also found no `GradTensor` declaration in the Andalus AI organization. Treat the actual resolved compile classpath and CI diagnostics as authoritative before designing an adapter; do not invent a `GradTensor` implementation or assume a cast/conversion exists. The likely strategic direction is to converge the canonical model/trainer contracts on Aljabr `Tensor`, but this requires a separately planned migration of `NNModule`, `Parameter`, optimizers, serialization, and trainer runtime—not a distillation-only patch.
 - The current `NNModule`/canonical trainer path is primarily single-`GradTensor` output plus a `TrainingLossFunction(predictions, targets)` contract, while `DataLoader.Batch` carries one input tensor and one target tensor. That loss hook cannot independently receive student labels and teacher logits, nor can it express structured hidden-state/attention outputs. Do not overload the target tensor with an undocumented packed convention. The backend-neutral distillation contracts and Aljabr logits objective now exist, but they are not connected to the canonical trainer. There is also a concrete type-boundary mismatch to resolve: the legacy `CanonicalTrainer`/`TrainerBatchRuntime` currently consume Tafkir `GradTensor` and `NNModule`, whereas `AljabrLogitsDistillationObjective` consumes Aljabr `Tensor`. Do not add casts, duplicate tensor/autograd abstractions, or make the generic trainer depend on the optional Aljabr extension. The next integration seam must be a typed batch-step/objective strategy at `TrainerBatchRuntime` that can produce a student metric output plus a scalar loss, with an Aljabr adapter that invokes teacher and student execution through supported public Aljabr APIs. It must preserve zero-grad, finite checks, metrics, loss scaling, backward, gradient accumulation, optimizer stepping, validation/no-grad, throughput, failure recording, checkpointing, and scheduling. Keep the existing single-output `TrainingLossFunction` as the default compatibility path. Audit this extension point before implementing feature/attention losses; those require structured model outputs or a typed multi-output forward contract.
 - Keep public configuration immutable and validated. Prefer builder/factory ergonomics, but expose objective contracts independently so custom objectives can be composed and tested without constructing a full training run.
 - Record teacher/student identifiers, objective configuration, temperature, objective weights, tokenizer/preprocessing versions, and dataset/cache provenance in run metadata and checkpoints.
@@ -220,3 +227,13 @@ The detailed capability map, ownership, current maturity, and staged implementat
 #### Tensor data diagnostics facade
 
 `tech.kayys.tafkir.train.data.tensor.TensorDataDiagnostics` provides the preferred tensor-training entry point for classification and multi-label distribution reports, distribution drift, and padding efficiency. It delegates to the existing `DataLoader`/diagnostics implementation and retains the existing report types. This is an API organization seam, not a separate artifact or an algorithm rewrite.
+
+
+#### Standalone generic sampling artifact
+
+The tensor-independent sampler contracts and primitive-array implementations are now published from `:data:core:tafkir-learn-sampling` (directory `data/core/tafkir-learn-sampling`). It owns `IndexSampler`, `BatchSampler`, sequential/random/subset/distributed/weighted samplers, length-bucket and token-budget samplers, and token-budget diagnostics. The public package and FQCNs remain `tech.kayys.tafkir.train.data`, so existing source imports remain stable. The artifact has no Aljabr or autograd dependency. `:data:core:tafkir-learn-data` exports it through Gradle `api` and retains dataset-aware factories, generic datasets/loaders, and all tensor-facing APIs. Its existing Aljabr/autograd API dependency is intentionally unchanged. This is a partial artifact extraction, not yet a tensor-independent generic data module.
+
+
+## NN and optimizer consumer migration audit
+
+The repository-grounded consumer inventory and staged migration plan for the legacy Tafkir NN and optimizer stacks is maintained in [NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). Read it before changing or removing `tafkir-learn-nn`, `tafkir-learn-optim`, their compatibility aliases, or the trainer's optimizer integration. The audit records direct Gradle consumers and explicitly marks source/downstream scans and build validation as incomplete.

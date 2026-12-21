@@ -55,7 +55,7 @@ public final class RandomSampler implements IndexSampler {
 
     @Override
     public int sampleCount(int datasetSize) {
-        DataLoaderCounts.requireDatasetSize(datasetSize);
+        SamplingInputRules.requireDatasetSize(datasetSize);
         int count = numSamples == null ? datasetSize : numSamples;
         if (!replacement && count > datasetSize) {
             throw new IllegalArgumentException(
