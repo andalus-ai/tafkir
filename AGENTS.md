@@ -169,3 +169,6 @@ These are entry points over shared APIs, not separate training implementations. 
 
 
 - The standalone sampling artifact must remain Java-only and must not depend on Aljabr, autograd, `Dataset`, or `DataLoader`. New tensor-independent samplers belong there; dataset-aware adapters and tensor-specific sampling facades stay in `tafkir-learn-data` until the generic dataset contract is extracted.
+
+
+- Before changing or removing the legacy NN or optimizer artifacts, consult [docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). It identifies confirmed direct Gradle consumers and migration order. Treat it as a partial inventory until source imports, tests, scripts, published POMs, and downstream repositories are scanned.
