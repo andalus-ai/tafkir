@@ -44,6 +44,7 @@ These are entry points over shared APIs, not separate training implementations. 
 - Back capability claims with correctness tests, runnable examples, documented data/model/backend constraints, and reproducible benchmarks where relevant.
 - Inspect actual Gradle modules and current implementations before creating or renaming module boundaries. Proposed architecture is a target, not evidence that a module exists.
 - Keep public APIs independently consumable and document JDK, dependency, device, and native-runtime requirements.
+- For every `java-library` module, declare dependencies that appear in public method signatures, super types, annotations, or exposed generic bounds with Gradle `api`, not `implementation`. Verify this with a downstream compile fixture; do not use `api` to mask a missing type declaration or unresolved compile classpath.
 
 ## Data foundation and API consolidation
 
