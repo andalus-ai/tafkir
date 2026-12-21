@@ -118,12 +118,18 @@ The generic `DataLoader<T>` currently shares one public class with tensor-specif
 5. Add a consumer compile test that depends only on the generic data artifact and another that opts into the tensor integration.
 6. Only then change the generic artifact dependency graph and consider a major-version removal of deprecated nested tensor APIs.
 
-### `models/` & `ml/` — Neural Layers & Architectures
-* `models/nn-core/tafkir-nn`: Foundational neural building blocks (`Sequential`, `Linear`, `Conv2d`, `Dropout`, `LayerNorm`, `Attention`).
-* `models/nn-vision/tafkir-nn-cnn`: Convolutional vision blocks and backbones.
-* `models/nn-rnn/tafkir-nn-rnn`: Recurrent structures (LSTM, GRU, RNN).
-* `models/nn-multimodal/tafkir-nn-multimodal`: Multi-modal projection and cross-attention blocks.
-* `ml/core/tafkir-ml-core`: Scikit-learn style estimators, metrics, and cross-validation utilities.
+### `models/` & `ml/` — Training Composition and Legacy Model APIs
+
+Aljabr is the source of truth for reusable neural computation: `Tensor`, autograd, `core.nn.NNModule`, `Parameter`, layers such as `Linear`, and optimizer algorithms. Tafkir must not grow a parallel implementation of those foundations.
+
+The current `models/nn-core/tafkir-learn-nn` artifact is a legacy compatibility surface, not a second canonical neural framework. Its `NNModule`, `Parameter`, and `Linear` APIs expose `tech.kayys.tafkir.ml.autograd.GradTensor`, while the checked-in Tafkir autograd module has no `GradTensor` declaration. Aljabr already provides equivalent module/parameter/layer contracts on `tech.kayys.aljabr.core.tensor.Tensor`, including explicit backend and ownership semantics.
+
+The repository also contains duplicate optimizer algorithms: Tafkir's `AdamW` and related classes mutate raw float arrays through the legacy parameter API, while Aljabr's `plugins/ml/aljabr-optim` already provides tensor-based optimizer implementations. Migrate consumers to Aljabr before retiring these Tafkir APIs; do not delete public types until internal and downstream consumers have been inventoried and compatibility/compile tests exist.
+
+Tafkir-owned model-area code should be limited to genuinely training-specific composition, training-time model adaptation, experiment/model orchestration, and adapters that add behavior Aljabr does not own. Keep estimator, evaluation, metrics, and model-selection utilities only where they have independent training-oriented value.
+
+- `models/nn-vision/tafkir-nn-cnn`, `models/nn-rnn/tafkir-nn-rnn`, and `models/nn-multimodal/tafkir-nn-multimodal`: audit each class for reusable computation already available in Aljabr; migrate or remove duplicated layers, retaining only training-specific orchestration/adapters.
+- `ml/core/tafkir-ml-core`: retain estimator, metrics, and cross-validation utilities only after separating them from duplicate tensor/backend wrappers.
 
 ### Knowledge distillation
 
