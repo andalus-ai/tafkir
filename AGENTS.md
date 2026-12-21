@@ -35,6 +35,8 @@ These are entry points over shared APIs, not separate training implementations. 
 ## Architecture and implementation rules
 
 - Reuse Aljabr's stable public tensor, model, autograd, optimizer, operator, and backend contracts wherever they satisfy Tafkir's needs.
+- Do not implement foundational `NNModule`, `Parameter`, `Linear`, other reusable neural layers, or optimizer algorithms in Tafkir when Aljabr already supplies the corresponding public contract. The existing `tafkir-learn-nn` and `tafkir-learn-optim` surfaces are legacy migration targets: first map all internal/downstream consumers, validate Aljabr parity and compile fixtures, then provide bounded deprecated adapters or remove the duplicate implementation in a planned breaking release.
+- Treat the `GradTensor`-based Tafkir model/optimizer stack as unresolved legacy code: no `GradTensor` declaration is present in the checked-in Tafkir autograd source tree. Do not add wrappers/casts or make further features depend on it; resolve the actual compile classpath and migrate the canonical model/trainer boundary to Aljabr `Tensor` through supported APIs.
 - Keep training-specific orchestration and lifecycle in Tafkir; do not push it into Aljabr merely to share implementation.
 - Keep request-serving, online scheduling, inference sessions, streaming transport, and production deployment policy in AQLI.
 - Use typed, versioned contracts for datasets, training configuration, evaluation, checkpoints, and exported artifacts. Avoid permanent untyped parameter maps.
