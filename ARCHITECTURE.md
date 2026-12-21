@@ -232,3 +232,8 @@ The detailed capability map, ownership, current maturity, and staged implementat
 #### Standalone generic sampling artifact
 
 The tensor-independent sampler contracts and primitive-array implementations are now published from `:data:core:tafkir-learn-sampling` (directory `data/core/tafkir-learn-sampling`). It owns `IndexSampler`, `BatchSampler`, sequential/random/subset/distributed/weighted samplers, length-bucket and token-budget samplers, and token-budget diagnostics. The public package and FQCNs remain `tech.kayys.tafkir.train.data`, so existing source imports remain stable. The artifact has no Aljabr or autograd dependency. `:data:core:tafkir-learn-data` exports it through Gradle `api` and retains dataset-aware factories, generic datasets/loaders, and all tensor-facing APIs. Its existing Aljabr/autograd API dependency is intentionally unchanged. This is a partial artifact extraction, not yet a tensor-independent generic data module.
+
+
+## NN and optimizer consumer migration audit
+
+The repository-grounded consumer inventory and staged migration plan for the legacy Tafkir NN and optimizer stacks is maintained in [NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). Read it before changing or removing `tafkir-learn-nn`, `tafkir-learn-optim`, their compatibility aliases, or the trainer's optimizer integration. The audit records direct Gradle consumers and explicitly marks source/downstream scans and build validation as incomplete.
