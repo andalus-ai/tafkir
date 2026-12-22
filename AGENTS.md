@@ -173,3 +173,11 @@ These are entry points over shared APIs, not separate training implementations. 
 
 - Before changing or removing the legacy NN or optimizer artifacts, consult [docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). It identifies confirmed direct Gradle consumers and migration order. Treat it as a partial inventory until source imports, tests, scripts, published POMs, and downstream repositories are scanned.
 - `GradTensor` currently has no production declaration in the checked-in Tafkir tree or Aljabr `main`; its only Tafkir path is a test. Do not treat the `api` dependency edge as proof that this type exists. Before changing legacy NN signatures, capture the actual compile classpath/dependency origin; do not add a wrapper or migrate individual layers until the missing-type/source-integrity issue is resolved.
+
+
+### Generic sampling module ownership
+
+- The standalone Java-only module `:data:core:tafkir-learn-sampling` owns index/batch sampler contracts and algorithms, including class-balanced, stratified, and multi-label-balanced sampling over primitive label arrays.
+- Preserve the public package `tech.kayys.tafkir.train.data` for compatibility. Do not reintroduce dependencies on `Dataset`, `DataLoader`, Aljabr, or autograd in this module.
+- Keep dataset-aware factory overloads and tensor/data-loader integration in `:data:core:tafkir-learn-data`; it exports the sampling module with Gradle `api`.
+- When adding sampling algorithms, add focused module-level tests for deterministic seeds, sample-count conservation, replacement behavior, index bounds, and label shape/validation. Statistical-quality claims require separate repeated-trial tests.
