@@ -1,26 +1,58 @@
-# Aljabr SDK :: Data Loaders
+# Tafkir Training Data
 
-The `tafkir-ml-data` module is responsible for bridging incoming data types to memory-efficient `MultiTensor` constructs compatible with the inference engines.
+This module currently contains the canonical training-data API under
+`tech.kayys.tafkir.train.data` and a deprecated compatibility namespace under
+`tech.kayys.tafkir.ml.data`.
 
-## Key Features
-- **Dataset Abstraction**: Implements `Dataset<T>` maps and utilities to lazy-load training/inference data.
-- **Batched Iteration**: `DataLoader` clusters heterogeneous input records into memory-contiguous `DType`/`Device` tensors.
-- **Data Transforms**: Functional map pipelines that pre-process data before passing it into `tafkir-ml-autograd`.
-- **Tensor Training Loader**: `DataLoader.tensorDataset(...)`,
-  `DataLoader.split(...)`, and seeded `TensorDataLoader` builders provide
-  reproducible mini-batches for the canonical trainer.
-- **Classification Labels**: `DataLoader.classification(...)` and
-  `DataLoader.classificationSplit(...)` turn Java `int[]` class labels into
-  CrossEntropy-compatible class-index tensors.
+## Ownership
 
-## Typical Workflow
-In inference setups, input strings or vectors bypass the `DataLoader` directly to the `Pipeline`. But for training regimens, `tafkir-ml-data` allows:
+Tafkir owns dataset composition, sampling, batching, splitting, preprocessing,
+and training-data iteration. This artifact is currently transitional: generic
+dataset operations coexist with Aljabr-backed tensor samples, collators, padded
+batches, and tensor data loaders.
+
+The presence of generic types in this artifact does **not** mean the artifact
+is currently usable without the Aljabr/autograd dependency. That dependency
+boundary is still being migrated.
+
+## Canonical API
+
+New code should use:
+
+- `tech.kayys.tafkir.train.data.Dataset<T>`
+- `tech.kayys.tafkir.train.data.DataLoader<T>`
+- `tech.kayys.tafkir.train.data.IndexSampler` and related sampler contracts
+- `tech.kayys.tafkir.train.data.multimodal` for multimodal training datasets
+- `tech.kayys.tafkir.train.data.tensor` for tensor-backed sample and loader
+  entry points where available
+
+Do not add new features to `tech.kayys.tafkir.ml.data`. That namespace is
+deprecated and retained only as a migration facade for existing callers.
+
+## Current migration constraints
+
+- `Dataset.Sample` is deprecated compatibility surface and still references
+  `GradTensor`.
+- `DataLoader` currently combines generic iteration with tensor-specific
+  factories, collators, and batch types.
+- Tensor-related implementation classes are not yet in a separately
+  publishable optional artifact.
+- The old `tafkir-data` module is a separate legacy utility module; its MNIST
+  and image-augmentation APIs expose `TafkirTensor` and must migrate before
+  that artifact can be retired.
+
+Do not remove deprecated types or change dependency scopes until downstream
+callers and tests have migrated. The target is a generic data API that compiles
+without Aljabr plus an explicitly selected Aljabr tensor integration.
+
+## Generic dataset workflow
+
 ```java
-var split = DataLoader.split(inputs, labels, 0.8, 42L);
-var train = split.trainLoader(64, true, 42L);
-var validation = split.validationLoader(64);
+var dataset = Dataset.of("sample-a", "sample-b", "sample-c");
+var split = dataset.split(0.8, 42L);
+var loader = new DataLoader<>(split.train(), 2, true, false);
 
-for (var batch : train) {
-    // Feed batch.inputs() and batch.labels() into the trainer
+for (var batch : loader) {
+    // Consume ordinary Java records without tensor-specific operations.
 }
 ```
