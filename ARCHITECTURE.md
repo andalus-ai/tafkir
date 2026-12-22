@@ -237,3 +237,6 @@ The tensor-independent sampler contracts and primitive-array implementations are
 ## NN and optimizer consumer migration audit
 
 The repository-grounded consumer inventory and staged migration plan for the legacy Tafkir NN and optimizer stacks is maintained in [NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md](docs/architecture/NN_OPTIMIZER_CONSUMER_MIGRATION_AUDIT.md). Read it before changing or removing `tafkir-learn-nn`, `tafkir-learn-optim`, their compatibility aliases, or the trainer's optimizer integration. The audit records direct Gradle consumers and explicitly marks source/downstream scans and build validation as incomplete.
+
+
+The generic sampling artifact also owns the primitive-array balancing strategies: `ClassBalancedBatchSampler`, `StratifiedBatchSampler`, and `MultiLabelBalancedBatchSampler`. They operate on copied primitive label arrays and return sampled row indices; they do not require a Tafkir dataset, tensor, or model. The flattened multi-label constructor is public so the existing package-level dataset factory can continue adapting to it across the Gradle module boundary.
