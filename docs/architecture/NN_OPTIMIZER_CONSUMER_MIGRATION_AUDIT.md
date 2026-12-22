@@ -83,3 +83,27 @@ If `compileJava` succeeds, inspect every resolved compile-classpath JAR for `tec
 - No Gradle build or tests were run during this audit.
 - CI must verify the actual origin of `GradTensor` (if it resolves at all) and build all direct consumer projects before any destructive migration. Capture `dependencyInsight`/compile classpath evidence for `:models:nn-core:tafkir-learn-nn`; a dependency declaration alone is insufficient.
 - Add independent compile fixtures for the Aljabr NN and optimizer contracts before removing legacy APIs.
+
+
+## First Aljabr migration seam: model contract, not an individual layer
+
+A follow-up source inspection of both current main branches confirms that a leaf-only Linear replacement is not a safe first code change.
+
+Tafkir's current NNModule declares `public abstract GradTensor forward(GradTensor input);`. Its Parameter, stateDict, Safetensors/GGUF methods, and legacy optimizer-facing APIs also expose or store GradTensor. Its current Linear therefore cannot be replaced with Aljabr's Linear without changing the superclass and all affected signatures.
+
+Aljabr's actual implementation lives in `:plugins:ml:aljabr-nn` (not in the tensor/core artifact). Its model contract is `NNModule.forward(Tensor)`; it owns parameter/buffer tensors, supports explicit ComputeBackend selection, and has lifecycle-managed tensor ownership. Aljabr's Parameter is a handle around a live Tensor and delegates replacement to its owning module. Aljabr's Linear accepts long feature dimensions and can be constructed with an explicit backend. These semantics are materially different from Tafkir's legacy GradTensor parameter wrapper and float-array mutation optimizers.
+
+**Migration consequence:** the first implementation must establish a parallel, Aljabr-native trainer/model path in Tafkir's optional Aljabr integration, or deliberately migrate the canonical trainer/model contracts together. It must not subclass or wrap the legacy Tafkir NNModule and pretend the two tensor types are interchangeable. The existing generic distillation contracts already permit backend-specific tensor types; they should remain backend-neutral.
+
+### Verified Aljabr API ownership and dependencies
+
+- `:plugins:ml:aljabr-nn` exposes the NN module and parameter abstractions and depends on `:plugins:ml:aljabr-tensor`.
+- `:plugins:ml:aljabr-tensor` exposes Tensor; the CPU backend is test-scoped in the NN module, so production consumers must select/provide their backend.
+- `:plugins:ml:aljabr-optim` consumes Aljabr Parameter and named Tensor gradient maps. Its optimizer updates parameters through Parameter.updateTensor and manages tensor-valued optimizer state.
+- A Tafkir integration that uses these APIs must declare the NN and optimizer artifacts explicitly; depending only on aljabr-tensor is insufficient for model/optimizer integration.
+
+### Current CI evidence and the unresolved type
+
+The old rerun `50725913443` targets commit `bc19a76e8e49fb4c15f31c5c67b864a292091f74`, so it is not evidence for the current main head. The current main head at this follow-up is `574933fcd0c3e94bf4ad4f28d1b32af188dd58b5`; its Tafkir CI run is `50993304766` and is queued. Do not treat either queued run as a successful build.
+
+The repository tree still contains GradTensorAutogradTest.java but no production declaration of GradTensor. The test's reference to that type is not evidence of a working implementation. The resolved JDK 25 CI compile classpath remains the required source of truth. If the current CI build fails, first repair the missing legacy source or remove/migrate the stale legacy surface as a coherent change; do not add a shim based on Aljabr Tensor without proving equivalent autograd and ownership semantics.
