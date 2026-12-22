@@ -186,6 +186,17 @@ Added `GenericSamplerContractsTest` to pin the behavioral contracts before chang
 These are focused contract tests, not a complete statistical-quality test suite. They do not establish uniformity or class-balance quality over repeated trials. The implementation remains in its current artifact and the Aljabr dependency remains unchanged.
 
 
+## Stage 3 implementation status (2026-12-20)
+
+Implemented on the Stage 3 branch:
+
+- Added a tensor-package `TensorCollation` implementation for dedicated `TensorSample` batches and variable-length padded batches.
+- Changed `TensorDataLoaders.tensorBatchCollate()` to construct `TensorBatch` directly instead of converting through the legacy `DataLoader.Batch` collator.
+- Added `TensorDataLoaders.tensorPaddedBatchCollate(...)` to produce `PaddedTensorBatch` directly from `TensorSample` values.
+- Kept `TensorDataLoaders.batchCollate()` and the existing `DataLoader` collators as compatibility entry points; the legacy sample/padded/pair collators now delegate to the tensor-package implementation instead of retaining a second stack/pad implementation.
+- Added focused tests for direct tensor collation, padded values/masks/lengths, empty batches, and incompatible trailing dimensions.
+
+This extracts the new tensor-package collation path but does not yet move tensor loader runtime, builders, datasets, or the old public `DataLoader` surface into a separate Gradle artifact. `GradTensor` remains required by the current artifact. Do not downgrade/remove the autograd `api` dependency until generic-only and tensor-enabled compile fixtures exist and pass.
 ## Standalone sampler artifact extraction (2026-12-20)
 
 Moved the tensor-independent sampling contracts and implementations into `:data:core:tafkir-learn-sampling` while preserving the existing `tech.kayys.tafkir.train.data` package/FQCNs. The extracted set is `IndexSampler`, `BatchSampler`, `SequentialSampler`, `RandomSampler`, `SubsetSampler`, `DistributedSampler`, `WeightedRandomSampler`, `LengthBucketBatchSampler`, `TokenBudgetBatchSampler`, and `TokenBudgetBatchReport`. The new module uses only the JDK and owns its dataset-size validation helper; it does not depend on `Dataset`, `DataLoader`, Aljabr, or autograd.
