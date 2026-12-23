@@ -58,7 +58,7 @@ Prefer existing cohesive directories. Do not create one Gradle project per algor
 
 - [x] Refactored `TafkirAutograd` to accept Aljabr's `Tensor` contract directly for backward, seeded backward, and zero-gradient operations.
 - [x] Removed the autograd artifact's direct dependency on `:ml:tafkir-ml-core`; it now depends on Aljabr tensor without requiring the Tafkir tensor wrapper.
-- [ ] Extract GGUF/Safetensors IO currently colocated under the autograd artifact into a cohesive serialization/model-format boundary after package and downstream usage analysis.
+- [ ] Remove duplicate Aljabr SafeTensors loader sources from the Tafkir autograd artifact after consumer and dependency migration; move Tafkir-owned GGUF/legacy SafeTensors adapters behind a format boundary.
 - [ ] Extract tensor-specific dataset contracts from the generic data API and make Aljabr integration optional.
 
 ### Phase B3 — Data API source audit
@@ -125,3 +125,36 @@ The code change is source-level compatible for callers passing `TafkirTensor` be
 - No module remains solely as a package-name alias or pass-through facade.
 - README, architecture docs, examples, CI and published metadata describe the same canonical APIs.
 - JDK/preview/native flags and optional dependencies are scoped to modules that need them.
+
+
+### Phase B4 — Serialization and model-format ownership audit
+
+The source audit found three distinct concerns that must not be collapsed into one serializer artifact:
+
+1. **Aljabr SafeTensors FFM loader duplication.** Tafkir's `runtime/autograd/tafkir-ml-autograd/src/main/java/tech/kayys/tafkir/safetensor/loader` sources declare the package `tech.kayys.aljabr.safetensor.loader`. Aljabr already owns the canonical loader in `engine/safetensor/aljabr-safetensor-loader`, including the FFM parser, tensor views, load result, and tests. Keeping the same Aljabr package implementation inside Tafkir risks duplicate fully qualified classes and split source-of-truth. These files belong to Aljabr; Tafkir should consume the published Aljabr artifact rather than package another implementation.
+2. **Legacy Tafkir format adapters.** `tech.kayys.tafkir.ml.gguf` and `tech.kayys.tafkir.ml.safetensors` read/write `TafkirTensor` directly. They are format-specific compatibility adapters, not autograd. The legacy SafeTensors reader contains a deliberately incomplete JSON parser path and must not be presented as the canonical production loader. GGUF reader/writer also require format fixtures and correctness validation before being retained as supported implementations.
+3. **The current serializer artifact is not a model-format foundation.** `runtime/serialization/tafkir-serializer` contains NumPy, pickle, and Python bridge utilities. Its sources declare `tech.kayys.tafkir.ml.serialize` while living under a different directory package path, and it depends on estimator/persistence/core APIs. The pickle implementation is a limited custom subset, not a general Python pickle implementation; the generated Python bridge includes placeholder prediction behavior. Do not use this artifact as the destination for GGUF/SafeTensors without first redesigning its scope.
+
+**Ownership decision**
+
+- Aljabr owns tensor storage, tensor views, FFM/memory mapping, SafeTensors parsing/loading, and reusable model-format primitives that operate on Aljabr tensor contracts.
+- Tafkir owns training-specific checkpoint orchestration, training state, optimizer/scheduler state coordination, and training metadata. It may provide optional adapters to Aljabr format APIs.
+- AQLI owns inference model loading orchestration, runtime-specific model resolution, and serving-time lifecycle. It consumes Aljabr format/loading capabilities and must not depend on Tafkir for ordinary inference.
+- No Python runtime, pickle execution, or Python bridge is required by Tafkir's core serialization boundary. Any Python interoperability should be an isolated optional integration with explicit compatibility tests and security documentation.
+
+**Safe migration sequence**
+
+1. Map every Tafkir source, test, example, Gradle dependency, and downstream consumer of the duplicated `tech.kayys.aljabr.safetensor.loader` FQCNs. Confirm the Aljabr loader artifact/version is available through the composite build and publication path.
+2. Remove the duplicated Aljabr-package sources from Tafkir only after consumer compilation is redirected to Aljabr's canonical artifact. Keep the autograd artifact focused on autograd compatibility helpers.
+3. Introduce format-level fixtures before changing legacy GGUF/SafeTensors behavior: valid files, truncated headers/data, unsupported dtypes, malformed metadata, offset overflow/overlap, empty tensors, and round-trip interoperability with independently generated files.
+4. Replace `TafkirTensor`-bound legacy adapters with thin, explicitly deprecated compatibility facades over Aljabr format APIs where semantics match. Do not preserve known-incomplete readers as production fallbacks.
+5. Re-scope or retire `tafkir-serializer` only after its three current utilities have independent consumer and compatibility decisions. Do not silently turn it into a catch-all format module.
+
+**Required correctness gates**
+
+- No duplicate `tech.kayys.aljabr.*` implementation packages are compiled into Tafkir artifacts.
+- SafeTensors parsing validates header size, dtype, shape product, byte length, offsets, non-overlap, and file bounds using overflow-safe arithmetic.
+- GGUF parsing validates version, counts, metadata types, alignment, tensor dimensions, offsets, and quantized block sizes against the format specification.
+- Reader APIs define ownership/lifetime for mapped memory and tensor views; close behavior and concurrent reads are tested.
+- Round-trip tests are supplemented by cross-implementation fixtures; a writer must not validate itself solely through its own reader.
+- Pickle support is not advertised as general Python interoperability unless it passes a real Python-generated and Python-consumed compatibility suite, with untrusted-input execution risks explicitly addressed.
