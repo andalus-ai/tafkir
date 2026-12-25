@@ -73,7 +73,7 @@ final class TensorDataLoaderRuntime implements Iterable<DataLoader.Batch> {
         if (batchSampler != null) {
             return batchSampler.batchCount(dataset.size());
         }
-        return TensorBatching.batchCount(sampleCount(), batchSize, dropLast);
+        return GenericBatching.batchCount(sampleCount(), batchSize, dropLast);
     }
 
     int size() {
@@ -130,8 +130,8 @@ final class TensorDataLoaderRuntime implements Iterable<DataLoader.Batch> {
         if (batchSampler != null) {
             return batchSampler.sampleBatches(dataset.size());
         }
-        return TensorBatching.fixedBatches(
-                TensorBatching.epochIndices(dataset, sampler, shuffle, shuffleSeed, reshuffleEachEpoch, epoch),
+        return GenericBatching.fixedBatches(
+                GenericBatching.epochIndices(dataset.size(), sampler, shuffle, shuffleSeed, reshuffleEachEpoch, epoch),
                 batchSize,
                 dropLast);
     }
