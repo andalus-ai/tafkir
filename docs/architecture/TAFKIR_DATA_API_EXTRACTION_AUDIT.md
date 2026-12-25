@@ -40,7 +40,7 @@ Keep `tech.kayys.tafkir.train.data` as the canonical namespace for now and `tech
 | `TensorDatasetSamples.java` | Tensor tuple validation/materialization and batched tensor splitting | Optional Aljabr/tensor integration |
 | `TensorCollators.java` | Stack/pad/mask tensor samples and create tensor batches | Optional Aljabr/tensor integration |
 | `TensorBatchCollator.java` | Tensor dataset collation facade | Optional Aljabr/tensor integration |
-| `TensorBatching.java` | Tensor-runtime facade; shared index/batch planning delegates to `GenericBatching` | Keep tensor-only facade; generic math is in `GenericBatching` |
+| `TensorBatching.java` | Former tensor-runtime pass-through to `GenericBatching` | Removed in Stage 4; both runtimes call `GenericBatching` directly |
 | `TensorDatasetSplits.java`, `ClassStratifiedTensorDatasetSplits.java`, `MultiLabelStratifiedTensorDatasetSplits.java` | Tensor-specific split/fold operations | Optional Aljabr/tensor integration |
 | `TensorDataLoaderRuntime.java`, `TensorDataLoaderConfig.java`, `TensorDataLoaderBuilderState.java` | Tensor loader runtime/configuration | Optional Aljabr/tensor integration |
 
@@ -209,3 +209,17 @@ The existing `:data:core:tafkir-learn-data` module exports the new artifact with
 Moved `ClassBalancedBatchSampler`, `StratifiedBatchSampler`, and `MultiLabelBalancedBatchSampler` into `:data:core:tafkir-learn-sampling`. Their contracts accept primitive label arrays, copy and validate their inputs, and return sampled dataset row indices; none requires a tensor or dataset object. The existing `SamplerFactories` remains in `tafkir-learn-data` as an adapter and continues to construct these same public classes. The flattened multi-label constructor was made public because package-private access does not cross a Gradle artifact boundary, while preserving its signature and behavior.
 
 Added `BalancedSamplingContractsTest` in the standalone module for output counts, deterministic class-balanced sampling, no-replacement uniqueness, multi-label matrix support, and dataset-size validation. Existing learn-data integration tests remain in place. The sampling artifact still has no Aljabr/autograd dependency; `tafkir-learn-data` retains its `api` dependency on both the sampling artifact and autograd. Compile/test verification is pending CI.
+
+
+## Stage 4 implementation status (2026-12-26)
+
+Implemented on the Stage 4 branch:
+
+- Changed `TensorDataLoaderRuntime` to call `GenericBatching` directly for batch counts, epoch indices, and fixed-size batch construction. The algorithms remain single-sourced in the tensor-independent helper.
+- Removed the package-private `TensorBatching` class, which only forwarded each operation to `GenericBatching` and had no independent tensor behavior.
+- Changed `TensorDataLoaderBuilderSupport` to use `SamplerFactories` and `SequenceLengthSupport` directly instead of routing sampler construction and tensor sequence-length extraction through public `DataLoader` static compatibility methods.
+- Kept public `DataLoader` factories and builder methods unchanged; no public FQCN or method signature was intentionally changed.
+
+This is a dependency-direction cleanup within the existing `tafkir-learn-data` artifact. It does not extract the tensor loader runtime or builder into a separate artifact: they still depend on `DataLoader.TensorDatasetAdapter`, `DataLoader.CollateFn`, `DataLoader.Batch`, and `GradTensor`. The autograd `api` dependency must remain until those public contracts are separated and generic-only/tensor-enabled compile fixtures pass.
+
+Validation: this change is behavior-preserving delegation cleanup. CI and the full data-module test suite are still required; no local Gradle build was run in this editing session.
