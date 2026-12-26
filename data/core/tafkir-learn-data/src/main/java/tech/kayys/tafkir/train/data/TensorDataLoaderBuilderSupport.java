@@ -103,11 +103,11 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             int numSamples,
             boolean replacement,
             long seed) {
-        return sampler(DataLoader.weightedRandomSampler(sampleWeights, numSamples, replacement, seed));
+        return sampler(SamplerFactories.weightedRandom(sampleWeights, numSamples, replacement, seed));
     }
 
     public B lengthBucketBatchSampler(int[] lengths, long seed) {
-        return sampler(DataLoader.lengthBucketBatchSampler(lengths, batchSize, dropLast, seed));
+        return sampler(SamplerFactories.lengthBucket(lengths, batchSize, dropLast, seed));
     }
 
     public B lengthBucketBatchSampler(ToIntFunction<GradTensor[]> lengthExtractor, long seed) {
@@ -133,7 +133,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             boolean shuffleBatches,
             boolean shuffleWithinBuckets,
             long seed) {
-        return sampler(DataLoader.lengthBucketBatchSampler(
+        return sampler(SamplerFactories.lengthBucket(
                 lengths,
                 batchSize,
                 bucketSizeMultiplier,
@@ -167,7 +167,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             long seed) {
         batchSize(batchSize);
         dropLast(dropLast);
-        return sampler(DataLoader.lengthBucketBatchSampler(
+        return sampler(SamplerFactories.lengthBucket(
                 lengths,
                 batchSize,
                 bucketSizeMultiplier,
@@ -196,7 +196,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
     }
 
     public B inputLengthBucketBatchSampler(long seed) {
-        return lengthBucketBatchSampler(sample -> DataLoader.sequenceLength(sample[0]), seed);
+        return lengthBucketBatchSampler(sample -> SequenceLengthSupport.sequenceLength(sample[0]), seed);
     }
 
     public B inputLengthBucketBatchSampler(int batchSize, long seed) {
@@ -205,7 +205,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
     }
 
     public B tokenBudgetBatchSampler(int[] lengths, int maxTokens, long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(lengths, maxTokens, seed));
+        return batchSampler(SamplerFactories.tokenBudget(lengths, maxTokens, seed));
     }
 
     public B tokenBudgetBatchSampler(ToIntFunction<GradTensor[]> lengthExtractor, int maxTokens, long seed) {
@@ -213,7 +213,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
     }
 
     public B tokenBudgetBatchSampler(int[] lengths, int maxTokens, int maxExamples, long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(lengths, maxTokens, maxExamples, seed));
+        return batchSampler(SamplerFactories.tokenBudget(lengths, maxTokens, maxExamples, seed));
     }
 
     public B tokenBudgetBatchSampler(
@@ -231,7 +231,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             boolean shuffleBatches,
             boolean shuffleWithinBatches,
             long seed) {
-        return batchSampler(DataLoader.tokenBudgetBatchSampler(
+        return batchSampler(SamplerFactories.tokenBudget(
                 lengths,
                 maxTokens,
                 maxExamples,
@@ -257,11 +257,11 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
     }
 
     public B inputTokenBudgetBatchSampler(int maxTokens, long seed) {
-        return tokenBudgetBatchSampler(sample -> DataLoader.sequenceLength(sample[0]), maxTokens, seed);
+        return tokenBudgetBatchSampler(sample -> SequenceLengthSupport.sequenceLength(sample[0]), maxTokens, seed);
     }
 
     public B inputTokenBudgetBatchSampler(int maxTokens, int maxExamples, long seed) {
-        return tokenBudgetBatchSampler(sample -> DataLoader.sequenceLength(sample[0]), maxTokens, maxExamples, seed);
+        return tokenBudgetBatchSampler(sample -> SequenceLengthSupport.sequenceLength(sample[0]), maxTokens, maxExamples, seed);
     }
 
     public B classBalancedBatchSampler(int[] labels, int batchesPerEpoch, long seed) {
@@ -448,23 +448,23 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
     }
 
     public B sequentialSampler() {
-        return sampler(DataLoader.sequentialSampler());
+        return sampler(SamplerFactories.sequential());
     }
 
     public B randomSampler(long seed) {
-        return sampler(DataLoader.randomSampler(seed));
+        return sampler(SamplerFactories.random(seed));
     }
 
     public B randomSampler(int numSamples, boolean replacement, long seed) {
-        return sampler(DataLoader.randomSampler(numSamples, replacement, seed));
+        return sampler(SamplerFactories.random(numSamples, replacement, seed));
     }
 
     public B subsetSampler(int... indices) {
-        return sampler(DataLoader.subsetSampler(indices));
+        return sampler(SamplerFactories.subset(indices));
     }
 
     public B distributedSampler(int numReplicas, int rank) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank));
+        return sampler(SamplerFactories.distributed(numReplicas, rank));
     }
 
     public B distributedSampler(
@@ -473,7 +473,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             boolean shuffle,
             boolean dropLast,
             long seed) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank, shuffle, dropLast, seed));
+        return sampler(SamplerFactories.distributed(numReplicas, rank, shuffle, dropLast, seed));
     }
 
     public B distributedSampler(
@@ -483,7 +483,7 @@ abstract class TensorDataLoaderBuilderSupport<B extends TensorDataLoaderBuilderS
             boolean dropLast,
             long seed,
             long epoch) {
-        return sampler(DataLoader.distributedSampler(numReplicas, rank, shuffle, dropLast, seed, epoch));
+        return sampler(SamplerFactories.distributed(numReplicas, rank, shuffle, dropLast, seed, epoch));
     }
 
     public B collateFn(DataLoader.CollateFn collateFn) {
